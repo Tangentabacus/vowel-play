@@ -1,5 +1,13 @@
+/* Registered so the level colour shift can fade instead of jumping (Safari 16.4+;
+   older browsers simply switch instantly). */
+@property --hue { syntax: "<number>"; inherits: true; initial-value: 265; }
+@property --bx { syntax: "<percentage>"; inherits: true; initial-value: 75%; }
+@property --by { syntax: "<percentage>"; inherits: true; initial-value: 10%; }
 :root {
+  transition: --hue 1.8s ease, --bx 2.4s ease, --by 2.4s ease;
   --hue: 265;
+  --bx: 75%;
+  --by: 10%;
   --bg: hsl(var(--hue) 28% 8%);
   --bg2: hsl(var(--hue) 35% 14%);
   --panel: hsl(var(--hue) 25% 13% / .78);
@@ -40,8 +48,8 @@ body {
 #bg {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(60% 50% at 75% 10%, hsl(calc(var(--hue) + 40) 70% 45% / .18), transparent 70%),
-    radial-gradient(50% 50% at 15% 90%, hsl(calc(var(--hue) - 30) 80% 50% / .14), transparent 70%),
+    radial-gradient(60% 50% at var(--bx) var(--by), hsl(calc(var(--hue) + 40) 70% 45% / .18), transparent 70%),
+    radial-gradient(50% 50% at calc(100% - var(--bx)) calc(100% - var(--by)), hsl(calc(var(--hue) - 30) 80% 50% / .14), transparent 70%),
     linear-gradient(var(--bg2), var(--bg));
   transition: background .8s;
 }
@@ -625,3 +633,36 @@ body.intro .controls { opacity: .12; pointer-events: none; transition: opacity .
 .bolt.mini { animation-duration: .32s; }
 .bolt.mini .glow { stroke-width: 7; }
 .bolt.mini .core { stroke-width: 2.2; }
+
+/* ---------- level-up background flourish ---------- */
+#bg > div { position: absolute; pointer-events: none; }
+.bg-wave {
+  left: var(--px, 50%); top: var(--py, 50%); width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+  background: radial-gradient(circle, transparent 52%, hsl(calc(var(--hue) + 30) 90% 72% / .28) 62%, hsl(var(--hue) 90% 70% / .08) 68%, transparent 72%);
+  opacity: 0;
+}
+#bg.levelup .bg-wave { animation: bgWave 1.9s cubic-bezier(.2, .6, .3, 1); }
+#bg.levelup .bg-wave.two { animation-delay: .28s; }
+@keyframes bgWave { 0% { transform: scale(0); opacity: 1; } 100% { transform: scale(45); opacity: 0; } }
+.bg-sweep {
+  inset: 0; opacity: 0;
+  background-image: radial-gradient(hsl(calc(var(--hue) + 20) 90% 80% / .55) 1.2px, transparent 1.7px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 45%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to top, transparent 0%, #000 45%, #000 55%, transparent 100%);
+  -webkit-mask-size: 100% 40%; mask-size: 100% 40%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+}
+#bg.levelup .bg-sweep { animation: bgSweep 1.7s ease-in-out .15s; }
+@keyframes bgSweep {
+  0% { opacity: 1; -webkit-mask-position: 0 160%; mask-position: 0 160%; }
+  80% { opacity: 1; }
+  100% { opacity: 0; -webkit-mask-position: 0 -60%; mask-position: 0 -60%; }
+}
+.bg-level {
+  left: var(--px, 50%); top: var(--py, 50%); translate: -50% -50%;
+  font: 900 min(70vmin, 520px) / 1 var(--tile-font); letter-spacing: -.05em;
+  color: hsl(calc(var(--hue) + 25) 80% 75%); opacity: 0;
+}
+#bg.levelup .bg-level { animation: bgLevel 2.4s ease-out; }
+@keyframes bgLevel { 0% { opacity: 0; transform: scale(.8); } 25% { opacity: .09; } 100% { opacity: 0; transform: scale(1.08); } }

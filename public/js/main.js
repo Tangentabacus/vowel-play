@@ -11,7 +11,32 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const fmt = (n) => n.toLocaleString();
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const showCh = (ch) => (ch === 'qu' ? 'Qu' : ch.toUpperCase());
-const HUES = [265, 222, 192, 160, 300, 330, 18, 245, 140, 205];
+// Each level nudges the palette a little: the hue drifts gently within the
+// purple-blue family (11° per level) and the
+// background glows move.
+function setLevelLook(level) {
+  const k = level - 1;
+  const root = document.documentElement.style;
+  const t = (k * 11 + 40) % 160;              // zigzag 225° (blue) ↔ 305° (violet), 11° per level
+  root.setProperty('--hue', String(225 + (t < 80 ? t : 160 - t)));
+  root.setProperty('--bx', (68 + 22 * Math.sin(k * 1.3)).toFixed(1) + '%');
+  root.setProperty('--by', (12 + 14 * Math.cos(k * 0.9)).toFixed(1) + '%');
+}
+
+// A quiet level-up flourish behind the board: light waves roll out from the
+// board, a band of light sweeps up the dot grid, and the new level number
+// glows faintly in the background.
+function levelUpBg(level) {
+  setLevelLook(level);
+  const bg = $('#bg');
+  const r = board.getBoundingClientRect();
+  bg.style.setProperty('--px', (r.left + r.width / 2) + 'px');
+  bg.style.setProperty('--py', (r.top + r.height / 2) + 'px');
+  $('.bg-level', bg).textContent = level;
+  bg.classList.remove('levelup'); void bg.offsetWidth; bg.classList.add('levelup');
+  clearTimeout(levelUpBg.t);
+  levelUpBg.t = setTimeout(() => bg.classList.remove('levelup'), 2600);
+}
 
 // ---------- persistent state ----------
 const sfx = new Sfx();
@@ -76,7 +101,7 @@ function refreshMenu() {
   for (const mode of ['classic', 'action']) {
     $(`[data-action="continue-${mode}"]`).hidden = !store.get('save.' + mode, null);
   }
-  document.documentElement.style.setProperty('--hue', 265);
+  setLevelLook(1);
 }
 
 // ---------- board geometry ----------
@@ -219,7 +244,7 @@ function updateHUD() {
   $('#bestWord').innerHTML = game.best ? `${esc(game.best.word)}<small>${fmt(game.best.points)}</small>` : '—';
   $('#recent').innerHTML = game.words.slice(-7).reverse().map((w) => `<li><span>${esc(w.word)}</span><span>${fmt(w.points)}</span></li>`).join('');
   $('#modeLabel').textContent = intro ? 'Intro' : game.mode === 'classic' ? 'Classic' : 'Action';
-  document.documentElement.style.setProperty('--hue', HUES[(game.level - 1) % HUES.length]);
+  setLevelLook(game.level);
 }
 
 function updateDanger() {
@@ -690,6 +715,7 @@ function onGameEvent(type, data) {
       say('scramble');
       break;
     case 'levelUp':
+      levelUpBg(data);
       setTimeout(() => sfx.levelUp(), 200);
       toast(`Level ${data}!`, 'gold');
       say('level');
