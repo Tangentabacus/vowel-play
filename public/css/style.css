@@ -673,3 +673,8 @@ body.intro .controls { opacity: .12; pointer-events: none; transition: opacity .
 .report-row .btn { padding: 8px 14px; font-size: 14px; flex-direction: row; gap: 6px; }
 .report-pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, Consolas, monospace; background: hsl(var(--hue) 30% 8%); border: 1px solid var(--line); border-radius: 12px; padding: 12px; max-height: 50vh; overflow: auto; }
 .credits a { color: inherit; pointer-events: auto; text-decoration: underline; text-underline-offset: 2px; }
+
+/* a spark dropping into its column: falls in, lands with a crackle */
+.tile.dropin { transition-timing-function: cubic-bezier(.5, 0, .75, 1.35) !important; z-index: 3; }
+.tile.dropin .hex { animation: dropLand 1.1s ease-out; }
+@keyframes dropLand { 0%, 45% { filter: brightness(1.6) drop-shadow(0 0 0 #fff); } 52% { filter: brightness(3) saturate(.3); transform: scale(1.12, .86); } 62% { transform: scale(.96, 1.05); } 75%, 100% { filter: brightness(1); transform: none; } }

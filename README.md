@@ -8,7 +8,10 @@ No install, no account. Open the page and play. Saves, stats and stash progress 
 
 ## Modes
 - **Classic**: untimed. Sparks sink one row per turn. A spark on the bottom row must go into your very next word.
-- **Action**: sparks appear and surge on a clock. Once one reaches the bottom you have 10 seconds.
+- **Action**: sparks drop and surge on a clock. Once one reaches the bottom you have 10 seconds.
+
+### How sparks are paced
+Sparks are always vowels and drop into random columns. The drop rate starts low (about 1 word in 10 at level 1) and climbs to a plateau around level 8–10 instead of rising forever, so the pressure levels off. Short words make a drop more likely; long words make it less likely. Safety valves keep it pressure, not doom: at most 2–4 sparks at once (by level), no new drop while one is on the bottom row, never two in one column, only one spark on the bottom row at a time, and a few spark-free opening turns. All the numbers live in `SPARK` in `public/js/game.js` and were tuned with `node tools/sim-sparks.mjs`, which plays thousands of bot games at three skill levels.
 
 ## Features
 - 194k-word curated dictionary, rebuilt weekly from open word lists

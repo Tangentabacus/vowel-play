@@ -184,12 +184,13 @@ function render() {
       el = makeTileEl(t);
       tileEls.set(t.id, el);
       board.append(el);
-      const [sx, sy] = pos(c, r - (t.enter || 0) - 0.3);
+      const [sx, sy] = pos(c, r - (t.drop ? 3.5 : (t.enter || 0) + 0.3)); // dropped sparks fall from higher up
       el.className = 'tile no-anim';
       el.style.transform = `translate(${sx}px, ${sy}px)`;
       el.getBoundingClientRect();
       el.classList.remove('no-anim');
-      el.style.transitionDuration = t.enter ? `${0.24 + Math.min(t.enter, 8) * 0.025}s` : '';
+      el.style.transitionDuration = t.drop ? '.55s' : t.enter ? `${0.24 + Math.min(t.enter, 8) * 0.025}s` : '';
+      if (t.drop) { delete t.drop; addFx(el, 'dropin', 1100); setTimeout(() => { el.style.transitionDuration = ''; }, 600); }
     }
     delete t.enter;
     if (holdCols.has(c) && r <= holdCols.get(c)) {
@@ -1025,10 +1026,10 @@ function openHowTo() {
     </ul>
     <p>Gem bonuses stack. Gems also take several surges before a spark shorts them out. Each special tile also has a shape marker (● ▲ ◆ ★ ⚡), so you never need to tell them apart by colour.</p>
     <h3><span class="tilechip spark">A</span>Sparks</h3>
-    <p>Spark tiles are live wires. Each turn they short out the tile beneath them and sink a row. Short words attract more of them. Use a spark in a word to ground it. If one reaches the bottom row:</p>
+    <p>Spark tiles are live wires, and they're always vowels. They drop into random columns, rarely at first and more often as you level up (short words make drops more likely). Each turn a spark shorts out the tile beneath it and sinks a row. Use it in a word to ground it. Only one spark can sit on the bottom row at a time. If one reaches the bottom row:</p>
     <ul>
       <li><b>Classic:</b> use it in your very next word, or it zaps Sprocket and the game is over.</li>
-      <li><b>Action:</b> sparks surge on a clock, and you have 10 seconds once one reaches the bottom.</li>
+      <li><b>Action:</b> sparks drop and surge on a clock, and you have 10 seconds once one reaches the bottom.</li>
     </ul>
     <h3>Sprocket &amp; bonuses</h3>
     <ul>

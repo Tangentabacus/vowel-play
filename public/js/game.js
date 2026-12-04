@@ -33,6 +33,33 @@ export const GEMS = {
 const LEN_MULT = { 3: 1, 4: 1.25, 5: 1.6, 6: 2, 7: 2.5, 8: 3, 9: 3.75, 10: 4.5 };
 export const lengthMult = (n) => (n <= 3 ? 1 : n <= 10 ? LEN_MULT[n] : 4.5 + (n - 10));
 export const levelTarget = (lvl) => 350 + 250 * lvl;
+// ---------- random spark drops ----------
+// Sparks drop into a random column from the top. Rare at first, then the rate climbs and levels
+// off at a plateau, so the pressure stops growing instead of ramping forever. Safety valves keep
+// it pressure rather than doom: a cap on sparks at once, no new drop while one is on the bottom
+// row, never two in one column, and a few spark-free opening turns. Numbers tuned by simulation
+// (tools/sim-sparks.mjs).
+export const SPARK = {
+  grace: 3,                    // Classic: turns at the start with no drops
+  rateStart: 0.10,             // Classic: chance of a drop per word at level 1 (for a 4-letter word)...
+  rateMax: 0.5,                // ...climbing toward this plateau
+  rateRamp: 3.5,               // levels to get ~63% of the way there
+  lenFactor: { 3: 1.5, 4: 1, 5: 0.75, 6: 0.6, 7: 0.5 }, // short words attract sparks; long words still feel some
+  lenFactorLong: 0.4,          // 8+ letters
+  maxOnBoard: [2, 2, 3, 3, 3, 4],   // by level; the last value holds from then on
+  actionStart: 18,             // Action: seconds between drops at level 1...
+  actionMin: 7,                // ...easing toward this
+  actionRamp: 3,
+  surgeStart: 6.5,             // Action: seconds between surges at level 1...
+  surgeMin: 3.4,               // ...easing toward this
+  surgeRamp: 4,
+  letters: 'aaaeeeeiiioou', // sparks are always vowels, so one on the bottom row can nearly always be used
+};
+const ease = (start, end, ramp, lvl) => end + (start - end) * Math.exp(-(lvl - 1) / ramp);
+export const sparkRate = (lvl) => SPARK.rateMax - (SPARK.rateMax - SPARK.rateStart) * Math.exp(-(lvl - 1) / SPARK.rateRamp);
+export const sparkCap = (lvl) => SPARK.maxOnBoard[Math.min(lvl, SPARK.maxOnBoard.length) - 1];
+export const dropChance = (lvl, len) => sparkRate(lvl) * (SPARK.lenFactor[len] ?? SPARK.lenFactorLong);
+
 export const ACTION_FUSE = 10; // seconds to use a spark on the bottom row before it zaps the robot
 
 export function neighbors(c, r) {
@@ -81,7 +108,7 @@ export class Game {
 
   toJSON() {
     const keys = ['mode', 'nextId', 'score', 'level', 'progress', 'turn', 'over', 'words', 'best', 'longest',
-      'bonusFound', 'bonusWord', 'time', 'surgeTimer', 'spawnTimer', 'scrambles'];
+      'bonusFound', 'bonusWord', 'time', 'surgeTimer', 'spawnTimer', 'spawnNext', 'scrambles'];
     const o = Object.fromEntries(keys.map((k) => [k, this[k]]));
     o.cols = this.cols.map((col) => col.map(({ id, ch, kind, hp, warned, fresh, deadline }) => ({ id, ch, kind, hp, warned, fresh, deadline })));
     return o;
@@ -221,17 +248,13 @@ export class Game {
     if (result.bonusWord) upgrade = upgrade === 'prism' ? 'prism' : upgrade === 'cobalt' ? 'prism' : 'cobalt';
 
     this.turn++;
-    if (this.mode === 'classic' && this.turn > 3) {
-      const base = n <= 3 ? 0.32 : n === 4 ? 0.14 : n === 5 ? 0.06 : 0.02;
-      const chance = Math.min(0.92, base * (0.6 + 0.22 * this.level));
-      if (Math.random() < chance) incoming.push('spark');
-      if (this.level >= 6 && Math.random() < chance * 0.4) incoming.push('spark');
-    }
+    const drop = this.mode === 'classic' && this.turn > SPARK.grace && Math.random() < dropChance(this.level, n);
 
     const removed = new Set(this.selection);
     this.selection = [];
     this.collapse(removed, incoming);
     if (upgrade) this.upgradeRandom(upgrade);
+    if (drop) this.dropSpark();
 
     result.levelUp = this.addProgress(points);
     // The UI can ask to run the surge a beat later so the word clears first.
@@ -282,6 +305,30 @@ export class Game {
     }
   }
 
+  // Room for another spark? Not past the cap, and not while one is already on the bottom row.
+  canDrop() {
+    const sparks = this.sparks();
+    return sparks.length < sparkCap(this.level) && !sparks.some((p) => p.t.warned);
+  }
+
+  // A spark drops into a random column that doesn't already have one, knocking out its top tile.
+  dropSpark() {
+    if (!this.canDrop()) return null;
+    const taken = new Set(this.sparks().map((p) => p.c));
+    const open = [...Array(COLS).keys()].filter((c) => !taken.has(c) && !this.selection.includes(this.cols[c][0].id));
+    const plain = open.filter((c) => this.cols[c][0].kind === 'normal');
+    const c = pick(plain.length ? plain : open);
+    if (c == null) return null;
+    const t = this.newTile('spark');
+    if (SPARK.letters) t.ch = pick([...SPARK.letters]);
+    t.fresh = true;  // it lands this turn and starts surging next turn
+    t.enter = 1;
+    t.drop = true;   // the UI plays a drop-in for it
+    this.cols[c][0] = t;
+    this.emit('sparkSpawn', t);
+    return t;
+  }
+
   upgradeRandom(kind) {
     const cands = [...this.tiles()].filter((p) => p.t.kind === 'normal');
     const p = pick(cands);
@@ -304,9 +351,12 @@ export class Game {
     const sparks = this.sparks().filter((p) => !p.t.fresh).sort((a, b) => b.r - a.r);
     const fried = [];
     const hits = []; // { victim, spark, c, r, kill } for the UI to animate
+    // One emergency at a time: only one spark may sit on the bottom row; others hold a row above.
+    let floorTaken = this.sparks().some((p) => p.r === ROWS - 1);
     for (const { t } of sparks) {
       const p = this.find(t.id);
       if (!p || p.r === ROWS - 1) continue;
+      if (p.r === ROWS - 2) { if (floorTaken) continue; floorTaken = true; }
       const below = this.cols[p.c][p.r + 1];
       if (below.kind === 'spark') continue;
       if (below.hp > 1) { below.hp--; below.jolt = true; hits.push({ victim: below.id, spark: t.id, c: p.c, r: p.r + 1, kill: false }); continue; }
@@ -332,16 +382,18 @@ export class Game {
     const all = [...this.tiles()].filter((p) => p.t.kind !== 'spark');
     for (const p of all) this.cols[p.c][p.r] = null;
     for (const p of shuffle(all)) { p.t.ch = this.dealLetter(); this.cols[p.c][p.r] = p.t; }
-    const count = Math.min(4, 1 + Math.floor(this.level / 3));
+    // still a real cost, but never more than one past the usual cap
+    const room = sparkCap(this.level) + 1 - this.sparks().length;
+    const count = Math.max(1, Math.min(4, 1 + Math.floor(this.level / 3), room));
     const top = shuffle([...this.tiles()].filter((p) => p.t.kind === 'normal' && p.r <= 2));
-    for (const p of top.slice(0, count)) { p.t.kind = 'spark'; p.t.fresh = true; }
+    for (const p of top.slice(0, count)) { p.t.kind = 'spark'; p.t.fresh = true; if (SPARK.letters) p.t.ch = pick([...SPARK.letters]); }
     this.emit('scramble', count);
     if (this.mode === 'classic') { this.turn++; this.endTurn(); }
   }
 
   // Action mode clock.
-  get surgeInterval() { return Math.max(2.2, 6.5 - 0.35 * (this.level - 1)); }
-  get spawnInterval() { return Math.max(3.5, 13 - 0.9 * (this.level - 1)); }
+  get surgeInterval() { return ease(SPARK.surgeStart, SPARK.surgeMin, SPARK.surgeRamp, this.level); }
+  get spawnInterval() { return ease(SPARK.actionStart, SPARK.actionMin, SPARK.actionRamp, this.level); }
 
   tick(dt) {
     if (this.over || this.mode !== 'action') return;
@@ -354,10 +406,14 @@ export class Game {
       this.surge();
       changed = true;
     }
-    if (this.spawnTimer >= this.spawnInterval) {
-      this.spawnTimer = 0;
-      const p = pick([...this.tiles()].filter((q) => q.t.kind === 'normal' && q.r <= 2 && !this.selection.includes(q.t.id)));
-      if (p) { p.t.kind = 'spark'; p.t.fresh = true; this.emit('sparkSpawn', p.t); changed = true; }
+    // drops come at slightly random intervals (±30%) so they can't be timed
+    if (this.spawnNext == null) this.spawnNext = this.spawnInterval * (0.7 + Math.random() * 0.6);
+    if (this.spawnTimer >= this.spawnNext) {
+      if (this.dropSpark()) {
+        this.spawnTimer = 0;
+        this.spawnNext = this.spawnInterval * (0.7 + Math.random() * 0.6);
+        changed = true;
+      } else this.spawnTimer = this.spawnNext - 1; // no room right now: look again in a second
     }
     for (const p of this.sparks()) {
       if (p.r === ROWS - 1) {
