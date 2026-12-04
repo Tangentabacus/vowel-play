@@ -11,8 +11,16 @@ export class Sfx {
       this.master.gain.value = 0.35;
       this.master.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    // iOS suspends (or 'interrupts') audio until a touch, and again after backgrounding.
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     return this.ctx;
+  }
+  // Call from a touchend/click: plays one silent sample so iOS Safari unlocks audio.
+  unlock() {
+    const ctx = this.ensure(); if (!ctx || this.unlocked) return;
+    const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, 22050);
+    src.connect(ctx.destination); src.start(0);
+    if (ctx.state === 'running') this.unlocked = true;
   }
   tone(freq, { at = 0, dur = 0.12, type = 'sine', vol = 0.5, slide = 0 } = {}) {
     const ctx = this.ensure(); if (!ctx) return;

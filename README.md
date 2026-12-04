@@ -15,7 +15,8 @@ No install, no account. Open the page and play. Saves, stats and stash progress 
 - Gem tiles: Mint (5 letters), Amber (6), Cobalt (7), Prism (8+), which stack multipliers and resist burning
 - Bonus Word with escalating rewards
 - **Stashes**: 16 themed word collections that unlock and fill in across games
-- Bandit the raccoon: click him to rummage the board (embers rush in)
+- Sprocket the robot: watches the board, reacts to how well you play (chest LEDs are its hype meter), gets bored and dozes off if you leave it hanging. Tap it to reshuffle the board (embers rush in)
+- Works on iPhone/Android (add to Home Screen for full-screen play) and desktop
 - Tap, drag, or type; works on phones and desktops
 
 ## The dictionary

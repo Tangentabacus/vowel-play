@@ -1,0 +1,22 @@
+// Things Sprocket says. Grouped by situation; one is picked at random.
+export const QUIPS = {
+  start: ['Systems online. Let\'s spell some stuff!', 'Fresh board loaded. Smells like opportunity. And smoke.', 'Beep boop. That means "good luck" in robot.', 'Letters calibrated. Embers... also calibrated. Sorry.'],
+  wake: ['Huh?! I\'m up! I wasn\'t sleeping!', 'Rebooting... OK, I\'m back!', 'Oh! You\'re still here. Great!', 'Whoa, power-save mode. Let\'s go!'],
+  bored: ['...beep?', 'Just gonna count these hexagons. One... two...', 'Take your time. I have, like, infinite battery.', 'Is this a staring contest? I\'m very good at those.', 'Hello? Anyone?'],
+  sleep: ['Entering sleep mode. Tap a letter to wake me.', 'zzz... dreaming of 9-letter words... zzz', 'Battery saver activated. Wake me for the good stuff.'],
+  ok: ['Solid.', 'Points are points!', 'Word accepted. Processing joy.', 'Nice and tidy.'],
+  short: ['Three letters? Bold minimalism.', 'Short words feed the embers, just saying.', 'Cute word. Tiny, but cute.', 'Efficient! A little too efficient.'],
+  shortStreak: ['All the threes, huh? The embers LOVE this.', 'My meter\'s draining. Go long!', 'I believe in you. Five letters. You can do it.'],
+  good: ['Ooh, nice one!', 'Now we\'re computing!', 'That one made my LEDs tingle.', 'Smooth.'],
+  great: ['WHOA. Gem incoming!', 'Very wordy of you!', 'My circuits are doing a little dance.', 'You\'ve done this before, huh?', 'That\'s going in my memory banks.'],
+  epic: ['ERROR: TOO AWESOME. Just kidding. Keep going!', 'Dictionary-shaking stuff!!', 'I need a moment. My fans are spinning.', 'LEGENDARY. Saving that one forever.'],
+  onfire: ['You\'re on a roll! Hype meter maxed!', 'Unstoppable! Look at my chest lights!', 'Someone get this human a trophy!'],
+  combo: ['Keep it going!', 'Chain reaction!', 'My hype meter is climbing!', 'Long word after long word!'],
+  doused: ['Ember extinguished. Nice.', 'Fire? Handled.', 'Ssssss. Out it goes.', 'Fire suppression: successful!'],
+  invalid: ['Hmm, not in my database.', 'Is that... a word?', 'Nice try. Very creative.', 'I checked all 194,000. Nope.'],
+  fire: ['Ember detected!', 'Uh oh. Something\'s smouldering...', 'Is it hot in here or is it my processor?', 'Warning: fire. Repeat: FIRE.'],
+  scramble: ['Shuffling... shuffling...', 'New letters! ...and some sparks. Oops.', 'Reshuffled! Don\'t look at the embers.'],
+  level: ['LEVEL UP! Dance protocol engaged.', 'New level! The embers are getting cheeky.', 'Onward and wordward!'],
+  bonus: ['THE BONUS WORD! I love you. Platonically.', 'Bonus word, baby!', 'You found it! My heart-screen is on!'],
+  over: ['Toasted. Good game though!', 'The floor won this time.', 'Smoked out! Run it back?', 'System crash. Mostly emotional.'],
+};

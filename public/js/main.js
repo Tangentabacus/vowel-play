@@ -2,7 +2,8 @@ import { Game, ROWS, POINTS, GEMS, levelTarget, isAdjacent } from './game.js';
 import { Dictionary } from './dict.js';
 import { store, freshStats } from './store.js';
 import { Sfx } from './audio.js';
-import { MASCOT_SVG, QUIPS } from './mascot.js';
+import { QUIPS } from './quips.js';
+import { Robot } from './robot.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -53,12 +54,13 @@ let burnedIds = new Set();
 let drag = null;
 let lastKey = '';
 let paused = false;
-let moodTimer = 0;
+let streak = 0;
+let shortStreak = 0;
+const lastPointer = { x: 0, y: 0, t: -1e9 };
 let bubbleTimer = 0;
 let lastSave = 0;
 let lastFuseSecond = -1;
 
-$$('.mascot').forEach((el) => { el.innerHTML = MASCOT_SVG; });
 
 function show(id) {
   $$('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
@@ -211,22 +213,59 @@ function updateDanger() {
   baseMood();
 }
 
-// ---------- mascot ----------
+// ---------- robot mascot ----------
+function tileScreenPoint(p) { const [x, y] = screenCenter(p.c, p.r); return { x, y }; }
+
+// What Sprocket should be looking at right now.
+function gameFocus() {
+  if (!game || !$('#game').classList.contains('active')) return null;
+  const sel = game.selection;
+  if (sel.length) { const p = game.find(sel[sel.length - 1]); if (p) return tileScreenPoint(p); }
+  const hot = game.fires().find((p) => p.t.warned);
+  if (hot) return tileScreenPoint(hot);
+  if (performance.now() - lastPointer.t < 1500) return lastPointer;
+  return null;
+}
+// Somewhere interesting to glance at when nothing's happening: embers first.
+function randomBoardPoint() {
+  if (!game || !$('#game').classList.contains('active')) return null;
+  const fires = game.fires();
+  const p = fires.length && Math.random() < 0.6 ? pick(fires) : pick([...game.tiles()]);
+  return p ? tileScreenPoint(p) : null;
+}
+
+const bot = new Robot($('.game-mascot'), {
+  getFocus: gameFocus,
+  getWanderPoint: randomBoardPoint,
+  onBored: (lvl) => { if (canPlay()) say(lvl === 2 ? 'sleep' : 'bored'); },
+  onWake: () => { if (canPlay()) say('wake'); },
+});
+const menuBot = new Robot($('.menu-mascot'), {
+  allowBored: false,
+  getFocus: () => (performance.now() - lastPointer.t < 2500 ? lastPointer : null),
+});
+
 function baseMood() {
-  if (moodTimer) return;
-  const m = game?.over ? 'sad' : game?.fires().some((p) => p.t.warned) ? 'worried' : 'idle';
-  $('.game-mascot').dataset.mood = m;
+  if (!game) return;
+  let m = 'idle';
+  if (game.over) m = 'sad';
+  else if (game.fires().some((p) => p.t.warned)) m = 'panic';
+  else {
+    const w = game.currentWord();
+    if (w.length >= 6 && game.isValid(w)) m = 'excited';
+    else if (w.length >= 5) m = 'focus';
+    else if (bot.hype >= 75) m = 'pumped';
+    else if (bot.hype <= 18) m = 'meh';
+  }
+  bot.setBase(m);
 }
-function mood(m, ms = 1200) {
-  clearTimeout(moodTimer);
-  $('.game-mascot').dataset.mood = m;
-  moodTimer = setTimeout(() => { moodTimer = 0; baseMood(); }, ms);
-}
+function mood(m, ms = 1200) { bot.react(m, ms); }
 function say(kind, text) {
   const b = $('#bubble');
   b.textContent = text || pick(QUIPS[kind]);
-  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  b.classList.remove('pop', 'show'); void b.offsetWidth; b.classList.add('pop', 'show');
   clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => b.classList.remove('show'), 3000);
 }
 
 // ---------- fx ----------
@@ -278,8 +317,10 @@ async function startGame(mode, resume) {
   if (!stats.firstPlayed) stats.firstPlayed = new Date().toISOString().slice(0, 10);
   closeOverlay();
   show('game');
-  $('.game-mascot').dataset.mood = 'idle';
-  moodTimer = 0;
+  bot.setHype(35);
+  streak = 0; shortStreak = 0;
+  bot.poke();
+  bot.react('wave', 1500);
   say('start', saved ? 'Welcome back! Right where you left it.' : undefined);
   updateHUD();
   requestAnimationFrame(layout);
@@ -308,6 +349,7 @@ function submit() {
     sfx.invalid();
     const bar = $('#wordBar');
     bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake');
+    mood('confused', 1100);
     if (Math.random() < 0.6) say('invalid');
     return;
   }
@@ -328,11 +370,20 @@ function submit() {
   res.extras.forEach((e, i) => setTimeout(() => toast(`${e.label}  +${fmt(e.points)}`, e.label.includes('complete') || e.label.startsWith('Bonus') ? 'gold' : 'good'), 150 + i * 220));
   const sc = $('#score'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump');
 
-  if (res.bonusWord) { say('bonus'); mood('happy', 1500); }
-  else if (res.word.length >= 6) { say('great'); mood('happy', 1500); }
-  else if (res.word.length === 3) { if (Math.random() < 0.35) say('short'); }
-  else if (Math.random() < 0.4) { say('good'); mood('happy', 900); }
-  if (embers) say(undefined, pick(['Ember extinguished. Nice.', 'Fire? Handled.', 'Ssssss. Out it goes.']));
+  // Sprocket's reaction scales with how well you're doing.
+  const n = res.word.length;
+  streak = n >= 5 ? streak + 1 : 0;
+  shortStreak = n === 3 ? shortStreak + 1 : 0;
+  bot.addHype((n <= 3 ? -8 : n === 4 ? 2 : n === 5 ? 9 : n === 6 ? 15 : n === 7 ? 24 : 36) + (res.bonusWord ? 25 : 0) + (embers ? 6 : 0) + (streak >= 3 ? 5 : 0));
+  if (res.bonusWord) { mood('love', 2000); say('bonus'); }
+  else if (n >= 8 || res.points >= 1000) { mood('ecstatic', 1700); say('epic'); }
+  else if (n >= 6) { mood('happy', 1500); say(bot.hype >= 80 ? 'onfire' : 'great'); }
+  else if (streak >= 3) { mood('happy', 1200); say(undefined, `Combo ×${streak}! ${pick(QUIPS.combo)}`); }
+  else if (embers) { mood('happy', 1100); say('doused'); }
+  else if (n === 5) { mood('impressed', 1000); if (Math.random() < 0.5) say('good'); }
+  else if (shortStreak >= 3) { mood('meh', 1500); say('shortStreak'); }
+  else if (n === 3) { mood('meh', 700); if (Math.random() < 0.3) say('short'); }
+  else { mood('pumped', 700); if (Math.random() < 0.3) say('ok'); }
 
   lastKey = '';
   render();
@@ -366,25 +417,30 @@ function onGameEvent(type, data) {
     case 'burn':
       data.forEach((id) => burnedIds.add(id));
       sfx.burn();
+      mood('flinch', 600);
       break;
     case 'fireSpawn':
       sfx.fire();
       if (Math.random() < 0.5) say('fire');
+      { const p = game.find(data.id); if (p) bot.glance(tileScreenPoint(p), 1400); }
+      mood('alarm', 800);
       break;
     case 'gem':
       setTimeout(() => sfx.gem(), 250);
+      { const p = game.find(data.tile.id); if (p) bot.glance(tileScreenPoint(p), 1500); }
+      mood('impressed', 1300);
       toast(`${GEMS[data.kind].name} tile! ×${GEMS[data.kind].mult} word bonus`, '');
       break;
     case 'scramble':
       sfx.scramble();
-      mood('spin', 600);
+      mood('dizzy', 1000);
       say('scramble');
       break;
     case 'levelUp':
       setTimeout(() => sfx.levelUp(), 200);
       toast(`Level ${data}!`, 'gold');
       say('level');
-      mood('happy', 1500);
+      mood('dance', 2200);
       break;
     case 'stashUnlocked':
       setTimeout(() => toast(`New stash: ${data.icon} ${data.name}`, 'gold'), 600);
@@ -400,8 +456,7 @@ function onGameEvent(type, data) {
 
 function endGame() {
   sfx.gameOver();
-  clearTimeout(moodTimer); moodTimer = 0;
-  $('.game-mascot').dataset.mood = 'sad';
+  bot.setBase('sad');
   say('over');
   render();
   const m = stats[game.mode];
@@ -469,6 +524,21 @@ const endDrag = (e) => {
 board.addEventListener('pointerup', endDrag);
 board.addEventListener('pointercancel', endDrag);
 
+// ---------- activity (keeps Sprocket awake and lets it watch you) ----------
+document.addEventListener('pointermove', (e) => {
+  lastPointer.x = e.clientX; lastPointer.y = e.clientY; lastPointer.t = performance.now();
+  if (e.pointerType === 'mouse') { bot.poke(); }
+}, { passive: true });
+document.addEventListener('pointerdown', (e) => {
+  lastPointer.x = e.clientX; lastPointer.y = e.clientY; lastPointer.t = performance.now();
+  bot.poke();
+}, { passive: true, capture: true });
+document.addEventListener('keydown', () => bot.poke(), { capture: true });
+$('.menu-mascot').addEventListener('click', () => { menuBot.react(pick(['wave', 'happy', 'dance', 'love']), 1600); sfx.select(7); });
+
+for (const ev of ['touchend', 'click', 'keydown']) document.addEventListener(ev, () => sfx.unlock(), { capture: true, passive: true });
+window.addEventListener('pageshow', () => { if (sfx.ctx) sfx.unlocked = false; });
+
 // ---------- input: keyboard ----------
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -504,6 +574,9 @@ function loop(ts) {
   requestAnimationFrame(loop);
   const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0;
   lastTs = ts;
+  bot.allowBored = canPlay();
+  bot.tick(ts);
+  menuBot.tick(ts);
   if (!game || game.mode !== 'action' || game.over || paused || !canPlay()) return;
   const changed = game.tick(dt);
   if (game.over) return;
@@ -556,7 +629,7 @@ function openGameOver(records, missed) {
   const rec = (k) => (records.includes(k) ? ' new' : '');
   openOverlay(`
     <h2>${g.mode === 'classic' ? 'Burned down!' : 'Smoked out!'}</h2>
-    <p>An ember reached the floor. Bandit is sweeping up the ashes.</p>
+    <p>An ember reached the floor. Sprocket is vacuuming up the ashes.</p>
     <div class="big-score">${fmt(g.score)}${records.includes('score') ? '<span class="chip">New best!</span>' : ''}</div>
     <div class="stat-grid">
       <div class="stat${rec('level')}"><span>Level</span><b>${g.level}</b></div>
@@ -564,7 +637,7 @@ function openGameOver(records, missed) {
       <div class="stat"><span>Best word</span><b>${g.best ? esc(g.best.word) + ` <small>${fmt(g.best.points)}</small>` : '—'}</b></div>
       <div class="stat"><span>Longest</span><b>${esc(g.longest || '—')}</b></div>
       <div class="stat"><span>Bonus words</span><b>${g.bonusFound}</b></div>
-      ${missed ? `<div class="stat"><span>Bandit spotted</span><b>${esc(missed.word)} <small>${fmt(missed.points)}</small></b></div>` : ''}
+      ${missed ? `<div class="stat"><span>Sprocket spotted</span><b>${esc(missed.word)} <small>${fmt(missed.points)}</small></b></div>` : ''}
     </div>
     <div class="btns">
       <button class="btn primary" data-action="new-${g.mode}">Play again</button>
@@ -590,9 +663,9 @@ function openHowTo() {
       <li><b>Classic:</b> use it in your very next word, or it's game over.</li>
       <li><b>Action:</b> embers burn on a clock, and you have 10 seconds once one hits the floor.</li>
     </ul>
-    <h3>Bandit &amp; bonuses</h3>
+    <h3>Sprocket &amp; bonuses</h3>
     <ul>
-      <li>Click <b>Bandit</b> the raccoon to rummage up a whole new set of letters. Careful: embers rush in.</li>
+      <li>Tap <b>Sprocket</b> the robot to reshuffle the whole board. Careful: embers rush in. Sprocket watches the board, cheers your big words and gets bored if you leave it hanging.</li>
       <li>Spell the <b>Bonus word</b> for escalating points (300, 600, 900…) and a gem.</li>
       <li>Some words belong to themed <b>Stashes</b>. Find one to unlock the stash, then collect them all across games for +2,000.</li>
     </ul>
@@ -658,7 +731,7 @@ function openStashes(focus) {
   }).join('');
   openOverlay(`
     <h2>Stashes</h2>
-    <p>Bandit collects themed words. Spell any word from a stash to unlock it and see the whole list.</p>
+    <p>Sprocket collects themed words. Spell any word from a stash to unlock it and see the whole list.</p>
     <div class="stash-grid">${cards}</div>
     <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`);
 }
@@ -700,4 +773,4 @@ document.addEventListener('click', (e) => {
 refreshMenu();
 
 // Handy for debugging from the console.
-Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit }) });
+Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot }) });
