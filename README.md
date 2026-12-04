@@ -1,23 +1,24 @@
 # Vowel Play
 
-*A word game with a little arson.*
+*A word game with a little shock value.*
 
-Link touching letters on a honeycomb board to spell words. Longer words earn gem tiles that multiply your score. Short words invite **embers**, which burn down through the board. If one reaches the floor and you don't use it in time, the game is over.
+Link touching letters on a honeycomb board to spell words. Longer words earn gem tiles that multiply your score. Short words attract **sparks**: electrified tiles that short out the tile beneath them and sink toward the bottom. If a spark reaches the bottom row and you don't use it in time, it zaps Sprocket the robot and the game is over.
 
 No install, no account. Open the page and play. Saves, stats and stash progress live in your browser (`localStorage`).
 
 ## Modes
-- **Classic**: untimed. Embers burn one row per turn. An ember on the bottom row must go into your very next word.
-- **Action**: embers spawn and burn on a clock. Once one hits the floor you have 10 seconds.
+- **Classic**: untimed. Sparks sink one row per turn. A spark on the bottom row must go into your very next word.
+- **Action**: sparks appear and surge on a clock. Once one reaches the bottom you have 10 seconds.
 
 ## Features
 - 194k-word curated dictionary, rebuilt weekly from open word lists
-- Gem tiles: Mint (5 letters), Amber (6), Cobalt (7), Prism (8+), which stack multipliers and resist burning
+- Gem tiles: Mint ● (5 letters), Amber ▲ (6), Cobalt ◆ (7), Prism ★ (8+), which stack multipliers and survive several surges
 - Bonus Word with escalating rewards
 - **Stashes**: 16 themed word collections that unlock and fill in across games
-- Sprocket the robot: watches the board, reacts to how well you play (chest LEDs are its hype meter), gets bored and dozes off if you leave it hanging. Tap it to reshuffle the board (embers rush in)
-- Works on iPhone/Android (add to Home Screen for full-screen play) and desktop
-- Tap, drag, or type; works on phones and desktops
+- Sprocket the robot: watches the board, reacts to how well you play (chest LEDs are its hype meter), gets bored and dozes off if you leave it hanging, and panics when a spark reaches the bottom. Tap it to reshuffle the board (sparks rush in)
+- Big, high-contrast tiles: every letter is at least 4.5:1 against its tile, and special tiles carry a shape marker (● ▲ ◆ ★ ⚡) so colour is never the only cue
+- Works on iPhone (portrait and landscape; add to Home Screen for full-screen play), Android and desktop
+- Tap, drag, or type
 
 ## The dictionary
 `tools/build-dictionary.mjs` merges:

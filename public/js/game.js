@@ -22,7 +22,7 @@ export const POINTS = {
 };
 
 // Gem tiles: earned by long words, multiply the word they're used in,
-// and take several burns before an ember chews through them.
+// and take several surges before a spark shorts them out.
 export const GEMS = {
   mint:   { mult: 1.25, hp: 2, name: 'Mint',   minLen: 5 },
   amber:  { mult: 1.5,  hp: 3, name: 'Amber',  minLen: 6 },
@@ -33,7 +33,7 @@ export const GEMS = {
 const LEN_MULT = { 3: 1, 4: 1.25, 5: 1.6, 6: 2, 7: 2.5, 8: 3, 9: 3.75, 10: 4.5 };
 export const lengthMult = (n) => (n <= 3 ? 1 : n <= 10 ? LEN_MULT[n] : 4.5 + (n - 10));
 export const levelTarget = (lvl) => 350 + 250 * lvl;
-export const ACTION_FUSE = 10; // seconds to clear an ember on the bottom row
+export const ACTION_FUSE = 10; // seconds to use a spark on the bottom row before it zaps the robot
 
 export function neighbors(c, r) {
   const out = [[c, r - 1], [c, r + 1]];
@@ -68,7 +68,7 @@ export class Game {
     Object.assign(this, {
       nextId: 1, score: 0, level: 1, progress: 0, turn: 0, over: false,
       words: [], best: null, longest: '', bonusFound: 0, bonusWord: '', time: 0,
-      burnTimer: 0, spawnTimer: -6, selection: [], scrambles: 0,
+      surgeTimer: 0, spawnTimer: -6, selection: [], scrambles: 0,
     });
     this.cols = Array.from({ length: COLS }, () => Array(ROWS).fill(null));
     for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) {
@@ -81,7 +81,7 @@ export class Game {
 
   toJSON() {
     const keys = ['mode', 'nextId', 'score', 'level', 'progress', 'turn', 'over', 'words', 'best', 'longest',
-      'bonusFound', 'bonusWord', 'time', 'burnTimer', 'spawnTimer', 'scrambles'];
+      'bonusFound', 'bonusWord', 'time', 'surgeTimer', 'spawnTimer', 'scrambles'];
     const o = Object.fromEntries(keys.map((k) => [k, this[k]]));
     o.cols = this.cols.map((col) => col.map(({ id, ch, kind, hp, warned, fresh, deadline }) => ({ id, ch, kind, hp, warned, fresh, deadline })));
     return o;
@@ -89,6 +89,9 @@ export class Game {
 
   load(o) {
     Object.assign(this, o);
+    // saves from before the fire→electricity change
+    if (o.burnTimer != null && o.surgeTimer == null) this.surgeTimer = o.burnTimer;
+    for (const col of this.cols) for (const t of col) if (t.kind === 'fire') t.kind = 'spark';
     this.selection = [];
     for (const col of this.cols) for (const t of col) t.enter = ROWS;
     return this;
@@ -104,7 +107,7 @@ export class Game {
     }
   }
   find(id) { for (const p of this.tiles()) if (p.t.id === id) return p; return null; }
-  fires() { return [...this.tiles()].filter((p) => p.t.kind === 'fire'); }
+  sparks() { return [...this.tiles()].filter((p) => p.t.kind === 'spark'); }
 
   newTile(kind = 'normal') {
     const t = { id: this.nextId++, ch: this.dealLetter(), kind, hp: GEMS[kind]?.hp || 1 };
@@ -221,8 +224,8 @@ export class Game {
     if (this.mode === 'classic' && this.turn > 3) {
       const base = n <= 3 ? 0.32 : n === 4 ? 0.14 : n === 5 ? 0.06 : 0.02;
       const chance = Math.min(0.92, base * (0.6 + 0.22 * this.level));
-      if (Math.random() < chance) incoming.push('fire');
-      if (this.level >= 6 && Math.random() < chance * 0.4) incoming.push('fire');
+      if (Math.random() < chance) incoming.push('spark');
+      if (this.level >= 6 && Math.random() < chance * 0.4) incoming.push('spark');
     }
 
     const removed = new Set(this.selection);
@@ -274,7 +277,7 @@ export class Game {
       if (!t) break;
       t.kind = kind;
       t.hp = GEMS[kind]?.hp || 1;
-      if (kind === 'fire') { t.fresh = true; this.emit('fireSpawn', t); }
+      if (kind === 'spark') { t.fresh = true; this.emit('sparkSpawn', t); }
     }
   }
 
@@ -288,75 +291,75 @@ export class Game {
     this.emit('gem', { kind, tile: p.t });
   }
 
-  // Classic: an ember that sat on the bottom row through a whole turn ends the game.
+  // Classic: a spark that sat on the bottom row through a whole turn zaps the robot: game over.
   endTurn() {
-    if (this.fires().some((p) => p.t.warned)) return this.gameOver('burn');
-    this.burn();
-    for (const p of this.fires()) if (p.r === ROWS - 1) p.t.warned = true;
+    if (this.sparks().some((p) => p.t.warned)) return this.gameOver('zap');
+    this.surge();
+    for (const p of this.sparks()) if (p.r === ROWS - 1) p.t.warned = true;
   }
 
-  // Every ember chews one tile beneath it (gems take several bites).
-  burn() {
-    const fires = this.fires().filter((p) => !p.t.fresh).sort((a, b) => b.r - a.r);
-    const burned = [];
-    for (const { t } of fires) {
+  // Every spark shorts out the tile beneath it and sinks a row (gems take several surges).
+  surge() {
+    const sparks = this.sparks().filter((p) => !p.t.fresh).sort((a, b) => b.r - a.r);
+    const fried = [];
+    for (const { t } of sparks) {
       const p = this.find(t.id);
       if (!p || p.r === ROWS - 1) continue;
       const below = this.cols[p.c][p.r + 1];
-      if (below.kind === 'fire') continue;
-      if (below.hp > 1) { below.hp--; below.scorch = true; continue; }
+      if (below.kind === 'spark') continue;
+      if (below.hp > 1) { below.hp--; below.jolt = true; continue; }
       const col = this.cols[p.c];
       col.splice(p.r + 1, 1);
       const nt = this.newTile();
       nt.enter = 1;
       col.unshift(nt);
       if (this.selection.includes(below.id)) this.selection = this.selection.slice(0, this.selection.indexOf(below.id));
-      burned.push(below.id);
+      fried.push(below.id);
     }
-    for (const p of this.fires()) p.t.fresh = false;
-    if (burned.length) this.emit('burn', burned);
-    return burned;
+    for (const p of this.sparks()) p.t.fresh = false;
+    if (fried.length) this.emit('fry', fried);
+    return fried;
   }
 
-  // The mascot rummages the board: all-new letters, but embers rush in.
+  // The robot reshuffles the board: all-new letters, but sparks rush in.
   scramble() {
     if (this.over) return;
     this.selection = [];
     this.scrambles++;
-    const all = [...this.tiles()].filter((p) => p.t.kind !== 'fire');
+    const all = [...this.tiles()].filter((p) => p.t.kind !== 'spark');
     for (const p of all) this.cols[p.c][p.r] = null;
     for (const p of shuffle(all)) { p.t.ch = this.dealLetter(); this.cols[p.c][p.r] = p.t; }
     const count = Math.min(4, 1 + Math.floor(this.level / 3));
     const top = shuffle([...this.tiles()].filter((p) => p.t.kind === 'normal' && p.r <= 2));
-    for (const p of top.slice(0, count)) { p.t.kind = 'fire'; p.t.fresh = true; }
+    for (const p of top.slice(0, count)) { p.t.kind = 'spark'; p.t.fresh = true; }
     this.emit('scramble', count);
     if (this.mode === 'classic') { this.turn++; this.endTurn(); }
   }
 
   // Action mode clock.
-  get burnInterval() { return Math.max(2.2, 6.5 - 0.35 * (this.level - 1)); }
+  get surgeInterval() { return Math.max(2.2, 6.5 - 0.35 * (this.level - 1)); }
   get spawnInterval() { return Math.max(3.5, 13 - 0.9 * (this.level - 1)); }
 
   tick(dt) {
     if (this.over || this.mode !== 'action') return;
     this.time += dt;
-    this.burnTimer += dt;
+    this.surgeTimer += dt;
     this.spawnTimer += dt;
     let changed = false;
-    if (this.burnTimer >= this.burnInterval) {
-      this.burnTimer = 0;
-      this.burn();
+    if (this.surgeTimer >= this.surgeInterval) {
+      this.surgeTimer = 0;
+      this.surge();
       changed = true;
     }
     if (this.spawnTimer >= this.spawnInterval) {
       this.spawnTimer = 0;
       const p = pick([...this.tiles()].filter((q) => q.t.kind === 'normal' && q.r <= 2 && !this.selection.includes(q.t.id)));
-      if (p) { p.t.kind = 'fire'; p.t.fresh = true; this.emit('fireSpawn', p.t); changed = true; }
+      if (p) { p.t.kind = 'spark'; p.t.fresh = true; this.emit('sparkSpawn', p.t); changed = true; }
     }
-    for (const p of this.fires()) {
+    for (const p of this.sparks()) {
       if (p.r === ROWS - 1) {
         if (p.t.deadline == null) { p.t.deadline = this.time + ACTION_FUSE; p.t.warned = true; changed = true; }
-        if (this.time >= p.t.deadline) { this.gameOver('burn'); return true; }
+        if (this.time >= p.t.deadline) { this.gameOver('zap'); return true; }
       }
     }
     return changed;

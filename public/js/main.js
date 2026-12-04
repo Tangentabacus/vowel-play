@@ -26,6 +26,7 @@ function loadStats() {
     if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) base[k] = { ...base[k], ...(s[k] || {}) };
     else if (k in s) base[k] = s[k];
   }
+  if (s.embersCleared && !s.sparksGrounded) base.sparksGrounded = s.embersCleared;
   return base;
 }
 const stats = loadStats();
@@ -50,11 +51,12 @@ const pathLine = $('#pathLine');
 const tileEls = new Map();
 let S = 34;
 let game = null;
-let burnedIds = new Set();
+let friedIds = new Set();
 let drag = null;
 let lastKey = '';
 let paused = false;
 let streak = 0;
+let lastHot = 0;
 let shortStreak = 0;
 const lastPointer = { x: 0, y: 0, t: -1e9 };
 let bubbleTimer = 0;
@@ -96,7 +98,7 @@ function layout() {
 function makeTileEl(t) {
   const el = document.createElement('div');
   el.dataset.id = t.id;
-  el.innerHTML = '<div class="hex"><span class="ch"></span><span class="pt"></span></div>';
+  el.innerHTML = '<div class="hex"><span class="ch"></span><span class="pt"></span><span class="badge"></span></div>';
   el._fx = new Set();
   return el;
 }
@@ -129,7 +131,7 @@ function paintTile(el, t, sel) {
   } else if (hp) hp.remove();
   // action-mode fuse
   let fuse = el.querySelector('.fuse');
-  if (game.mode === 'action' && t.kind === 'fire' && t.deadline != null) {
+  if (game.mode === 'action' && t.kind === 'spark' && t.deadline != null) {
     if (!fuse) { fuse = document.createElement('div'); fuse.className = 'fuse'; el.append(fuse); }
     fuse.textContent = Math.max(0, Math.ceil(t.deadline - game.time));
   } else if (fuse) fuse.remove();
@@ -155,7 +157,7 @@ function render() {
       el.style.transitionDuration = t.enter ? `${0.24 + Math.min(t.enter, 8) * 0.025}s` : '';
     }
     delete t.enter;
-    if (t.scorch) { delete t.scorch; addFx(el, 'scorch', 520); }
+    if (t.jolt) { delete t.jolt; addFx(el, 'jolt', 520); }
     if (t.flash) { delete t.flash; addFx(el, 'flash', 750); }
     el.style.transform = `translate(${x}px, ${y}px)`;
     paintTile(el, t, sel.has(t.id));
@@ -163,10 +165,10 @@ function render() {
   for (const [id, el] of tileEls) {
     if (seen.has(id)) continue;
     tileEls.delete(id);
-    el.className = el.className.replace(/\bsel\b/, '') + (burnedIds.has(id) ? ' burnt' : ' gone');
+    el.className = el.className.replace(/\bsel\b/, '') + (friedIds.has(id) ? ' fried' : ' gone');
     setTimeout(() => el.remove(), 520);
   }
-  burnedIds.clear();
+  friedIds.clear();
   drawPath();
   updateWord();
   updateDanger();
@@ -183,11 +185,11 @@ function updateWord() {
   const bar = $('#wordBar');
   bar.classList.toggle('valid', valid);
   board.classList.toggle('valid', valid);
-  const hot = game.over ? [] : game.fires().filter((p) => p.t.warned);
+  const hot = game.over ? [] : game.sparks().filter((p) => p.t.warned);
   bar.classList.toggle('danger', hot.length > 0);
   const hint = !hot.length ? 'Tap, drag, or type letters'
-    : game.mode === 'classic' ? 'Ember on the floor! Use it in this word'
-    : `Ember on the floor! ${Math.max(0, Math.ceil(Math.min(...hot.map((p) => p.t.deadline ?? game.time + 10)) - game.time))}s to use it`;
+    : game.mode === 'classic' ? '⚡ Spark on the bottom! Use it now'
+    : `⚡ Spark on the bottom! ${Math.max(0, Math.ceil(Math.min(...hot.map((p) => p.t.deadline ?? game.time + 10)) - game.time))}s to use it`;
   $('#word').innerHTML = word ? esc(word) : `<span class="hint">${hint}</span>`;
   $('#wordScore').textContent = valid ? '+' + fmt(game.scoreFor(game.selectedTiles())) : '';
   $('#submitBtn').disabled = !valid;
@@ -208,8 +210,10 @@ function updateHUD() {
 }
 
 function updateDanger() {
-  const hot = game.fires().filter((p) => p.t.warned);
+  const hot = game.sparks().filter((p) => p.t.warned);
   board.classList.toggle('danger', hot.length > 0);
+  if (hot.length > lastHot && !game.over) { say('danger'); sfx.alarm(); }
+  lastHot = hot.length;
   baseMood();
 }
 
@@ -221,16 +225,16 @@ function gameFocus() {
   if (!game || !$('#game').classList.contains('active')) return null;
   const sel = game.selection;
   if (sel.length) { const p = game.find(sel[sel.length - 1]); if (p) return tileScreenPoint(p); }
-  const hot = game.fires().find((p) => p.t.warned);
+  const hot = game.sparks().find((p) => p.t.warned);
   if (hot) return tileScreenPoint(hot);
   if (performance.now() - lastPointer.t < 1500) return lastPointer;
   return null;
 }
-// Somewhere interesting to glance at when nothing's happening: embers first.
+// Somewhere interesting to glance at when nothing's happening: sparks first.
 function randomBoardPoint() {
   if (!game || !$('#game').classList.contains('active')) return null;
-  const fires = game.fires();
-  const p = fires.length && Math.random() < 0.6 ? pick(fires) : pick([...game.tiles()]);
+  const sparks = game.sparks();
+  const p = sparks.length && Math.random() < 0.6 ? pick(sparks) : pick([...game.tiles()]);
   return p ? tileScreenPoint(p) : null;
 }
 
@@ -249,7 +253,7 @@ function baseMood() {
   if (!game) return;
   let m = 'idle';
   if (game.over) m = 'sad';
-  else if (game.fires().some((p) => p.t.warned)) m = 'panic';
+  else if (game.sparks().some((p) => p.t.warned)) m = 'panic';
   else {
     const w = game.currentWord();
     if (w.length >= 6 && game.isValid(w)) m = 'excited';
@@ -296,7 +300,7 @@ function sparks(x, y, color, n = 7) {
     setTimeout(() => s.remove(), 750);
   }
 }
-const KIND_COLOR = { normal: '#ffe9b8', mint: '#7fe0a8', amber: '#ffc94a', cobalt: '#6f9bff', prism: '#ff9ad5', fire: '#ff6a2c' };
+const KIND_COLOR = { normal: '#ffe9b8', mint: '#7fe0a8', amber: '#ffc94a', cobalt: '#6f9bff', prism: '#ff9ad5', spark: '#ffe45c' };
 
 function screenCenter(c, r) {
   const rect = board.getBoundingClientRect();
@@ -343,7 +347,7 @@ function submit() {
   const tiles = game.selectedTiles();
   if (!tiles.length) return;
   const spots = tiles.map((p) => ({ xy: screenCenter(p.c, p.r), kind: p.t.kind }));
-  const embers = tiles.filter((p) => p.t.kind === 'fire').length;
+  const sparksUsed = tiles.filter((p) => p.t.kind === 'spark').length;
   const res = game.submit();
   if (!res) {
     sfx.invalid();
@@ -356,7 +360,7 @@ function submit() {
   // stats
   stats.words++;
   stats.letters += res.word.length;
-  stats.embersCleared += embers;
+  stats.sparksGrounded += sparksUsed;
   for (const g of res.gems) stats.gems[g]++;
   if (res.word.length > (stats.longest || '').length) stats.longest = res.word;
   if (!stats.bestWord || res.points > stats.bestWord.points) stats.bestWord = { word: res.word, points: res.points };
@@ -374,12 +378,12 @@ function submit() {
   const n = res.word.length;
   streak = n >= 5 ? streak + 1 : 0;
   shortStreak = n === 3 ? shortStreak + 1 : 0;
-  bot.addHype((n <= 3 ? -8 : n === 4 ? 2 : n === 5 ? 9 : n === 6 ? 15 : n === 7 ? 24 : 36) + (res.bonusWord ? 25 : 0) + (embers ? 6 : 0) + (streak >= 3 ? 5 : 0));
+  bot.addHype((n <= 3 ? -8 : n === 4 ? 2 : n === 5 ? 9 : n === 6 ? 15 : n === 7 ? 24 : 36) + (res.bonusWord ? 25 : 0) + (sparksUsed ? 6 : 0) + (streak >= 3 ? 5 : 0));
   if (res.bonusWord) { mood('love', 2000); say('bonus'); }
   else if (n >= 8 || res.points >= 1000) { mood('ecstatic', 1700); say('epic'); }
   else if (n >= 6) { mood('happy', 1500); say(bot.hype >= 80 ? 'onfire' : 'great'); }
   else if (streak >= 3) { mood('happy', 1200); say(undefined, `Combo ×${streak}! ${pick(QUIPS.combo)}`); }
-  else if (embers) { mood('happy', 1100); say('doused'); }
+  else if (sparksUsed) { mood('happy', 1100); say('grounded'); }
   else if (n === 5) { mood('impressed', 1000); if (Math.random() < 0.5) say('good'); }
   else if (shortStreak >= 3) { mood('meh', 1500); say('shortStreak'); }
   else if (n === 3) { mood('meh', 700); if (Math.random() < 0.3) say('short'); }
@@ -414,14 +418,14 @@ function scramble() {
 
 function onGameEvent(type, data) {
   switch (type) {
-    case 'burn':
-      data.forEach((id) => burnedIds.add(id));
-      sfx.burn();
+    case 'fry':
+      data.forEach((id) => friedIds.add(id));
+      sfx.fry();
       mood('flinch', 600);
       break;
-    case 'fireSpawn':
-      sfx.fire();
-      if (Math.random() < 0.5) say('fire');
+    case 'sparkSpawn':
+      sfx.spark();
+      if (Math.random() < 0.5) say('spark');
       { const p = game.find(data.id); if (p) bot.glance(tileScreenPoint(p), 1400); }
       mood('alarm', 800);
       break;
@@ -454,8 +458,45 @@ function onGameEvent(type, data) {
   }
 }
 
+// A jagged lightning bolt between two screen points (drawn on the fx layer).
+function lightning(a, b, delay = 0) {
+  if (!a || !b) return;
+  setTimeout(() => {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'bolt');
+    svg.setAttribute('width', innerWidth); svg.setAttribute('height', innerHeight);
+    const pts = [];
+    const steps = 9, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    for (let i = 0; i <= steps; i++) {
+      const k = i / steps, off = i === 0 || i === steps ? 0 : (Math.random() - 0.5) * Math.min(60, len * 0.18);
+      pts.push(`${a.x + dx * k - (dy / len) * off},${a.y + dy * k + (dx / len) * off}`);
+    }
+    for (const cls of ['glow', 'core']) {
+      const pl = document.createElementNS(NS, 'polyline');
+      pl.setAttribute('points', pts.join(' '));
+      pl.setAttribute('class', cls);
+      svg.append(pl);
+    }
+    $('#fx').append(svg);
+    setTimeout(() => svg.remove(), 700);
+  }, delay);
+}
+
+function zapRobot() {
+  const sp = game.sparks().find((p) => p.t.warned) || game.sparks()[0];
+  const r = $('.game-mascot').getBoundingClientRect();
+  const target = { x: r.left + r.width / 2, y: r.top + r.height * 0.45 };
+  const from = sp ? tileScreenPoint(sp) : null;
+  sfx.zap();
+  bot.react('zapped', 1700);
+  for (let i = 0; i < 3; i++) lightning(from, target, i * 180);
+  document.body.classList.remove('zap-flash'); void document.body.offsetWidth; document.body.classList.add('zap-flash');
+}
+
 function endGame() {
-  sfx.gameOver();
+  zapRobot();
+  setTimeout(() => sfx.gameOver(), 900);
   bot.setBase('sad');
   say('over');
   render();
@@ -582,12 +623,12 @@ function loop(ts) {
   if (game.over) return;
   if (changed) render();
   // fuses + timer readout
-  const hot = game.fires().filter((p) => p.t.deadline != null);
+  const hot = game.sparks().filter((p) => p.t.deadline != null);
   if (hot.length) {
     const secs = Math.ceil(Math.min(...hot.map((p) => p.t.deadline)) - game.time);
     if (secs !== lastFuseSecond) { lastFuseSecond = secs; sfx.alarm(); render(); }
   } else lastFuseSecond = -1;
-  $('#timerInfo').textContent = `Next burn ${Math.max(0, game.burnInterval - game.burnTimer).toFixed(1)}s`;
+  $('#timerInfo').textContent = `Next surge ${Math.max(0, game.surgeInterval - game.surgeTimer).toFixed(1)}s`;
   if (ts - lastSave > 3000) save();
 }
 requestAnimationFrame(loop);
@@ -628,8 +669,8 @@ function openGameOver(records, missed) {
   const g = game;
   const rec = (k) => (records.includes(k) ? ' new' : '');
   openOverlay(`
-    <h2>${g.mode === 'classic' ? 'Burned down!' : 'Smoked out!'}</h2>
-    <p>An ember reached the floor. Sprocket is vacuuming up the ashes.</p>
+    <h2>${g.mode === 'classic' ? 'Zapped!' : 'Short circuit!'}</h2>
+    <p>A spark reached the bottom row and zapped Sprocket. It's fine. Mostly. Its antenna is still buzzing.</p>
     <div class="big-score">${fmt(g.score)}${records.includes('score') ? '<span class="chip">New best!</span>' : ''}</div>
     <div class="stat-grid">
       <div class="stat${rec('level')}"><span>Level</span><b>${g.level}</b></div>
@@ -656,16 +697,16 @@ function openHowTo() {
       <li><span class="tilechip cobalt">A</span><b>Cobalt</b> (7 letters): ×2 word</li>
       <li><span class="tilechip prism">A</span><b>Prism</b> (8+ letters): ×3 word</li>
     </ul>
-    <p>Gem bonuses stack. Gems also take several burns before an ember gets through them.</p>
-    <h3><span class="tilechip fire">A</span>Embers</h3>
-    <p>Embers burn through the tile beneath them and sink. Short words make more of them. If one reaches the bottom row:</p>
+    <p>Gem bonuses stack. Gems also take several surges before a spark shorts them out. Each special tile also has a shape marker (● ▲ ◆ ★ ⚡), so you never need to tell them apart by colour.</p>
+    <h3><span class="tilechip spark">A</span>Sparks</h3>
+    <p>Spark tiles are live wires. Each turn they short out the tile beneath them and sink a row. Short words attract more of them. Use a spark in a word to ground it. If one reaches the bottom row:</p>
     <ul>
-      <li><b>Classic:</b> use it in your very next word, or it's game over.</li>
-      <li><b>Action:</b> embers burn on a clock, and you have 10 seconds once one hits the floor.</li>
+      <li><b>Classic:</b> use it in your very next word, or it zaps Sprocket and the game is over.</li>
+      <li><b>Action:</b> sparks surge on a clock, and you have 10 seconds once one reaches the bottom.</li>
     </ul>
     <h3>Sprocket &amp; bonuses</h3>
     <ul>
-      <li>Tap <b>Sprocket</b> the robot to reshuffle the whole board. Careful: embers rush in. Sprocket watches the board, cheers your big words and gets bored if you leave it hanging.</li>
+      <li>Tap <b>Sprocket</b> the robot to reshuffle the whole board. Careful: sparks rush in. Sprocket watches the board, cheers your big words and gets bored if you leave it hanging.</li>
       <li>Spell the <b>Bonus word</b> for escalating points (300, 600, 900…) and a gem.</li>
       <li>Some words belong to themed <b>Stashes</b>. Find one to unlock the stash, then collect them all across games for +2,000.</li>
     </ul>
@@ -698,7 +739,7 @@ function openStats() {
       <div class="stat"><span>Longest</span><b>${esc(s.longest || '—')}</b></div>
       <div class="stat"><span>Best word</span><b>${s.bestWord ? esc(s.bestWord.word) + ` <small>${fmt(s.bestWord.points)}</small>` : '—'}</b></div>
       <div class="stat"><span>Bonus words</span><b>${s.bonusWords}</b></div>
-      <div class="stat"><span>Embers doused</span><b>${s.embersCleared}</b></div>
+      <div class="stat"><span>Sparks grounded</span><b>${s.sparksGrounded}</b></div>
       <div class="stat"><span>Gems used</span><b>${Object.values(s.gems).reduce((a, b) => a + b, 0)}</b></div>
       <div class="stat"><span>Stashes done</span><b>${s.stashesDone} / ${hoards.length}</b></div>
       <div class="stat"><span>Rummages</span><b>${s.scrambles}</b></div>

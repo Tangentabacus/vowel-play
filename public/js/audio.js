@@ -57,8 +57,12 @@ export class Sfx {
     for (let i = 0; i < k; i++) this.tone(523 * Math.pow(2, notes[i] / 12), { at: i * 0.055, dur: 0.18, type: 'triangle', vol: 0.3 });
   }
   gem() { [0, 7, 12, 19].forEach((s, i) => this.tone(880 * Math.pow(2, s / 12), { at: i * 0.04, dur: 0.25, vol: 0.18 })); }
-  fire() { this.noise({ dur: 0.45, vol: 0.35, freq: 600, q: 0.6 }); this.tone(110, { dur: 0.3, type: 'sawtooth', vol: 0.06, slide: 0.6 }); }
-  burn() { this.noise({ dur: 0.2, vol: 0.2, freq: 1800, q: 1.5 }); }
+  // a spark arrives: crackle + electric hum
+  spark() { for (let i = 0; i < 5; i++) this.noise({ at: i * 0.045 + Math.random() * 0.02, dur: 0.05, vol: 0.28, freq: 3000 + Math.random() * 3000, q: 2 }); this.tone(120, { dur: 0.35, type: 'square', vol: 0.05 }); }
+  // a spark shorts out a tile
+  fry() { this.tone(180, { dur: 0.14, type: 'sawtooth', vol: 0.08, slide: 0.4 }); this.noise({ dur: 0.12, vol: 0.2, freq: 4200, q: 1.2 }); }
+  // the big one: robot gets zapped
+  zap() { this.tone(70, { dur: 0.8, type: 'sawtooth', vol: 0.16, slide: 1.6 }); for (let i = 0; i < 10; i++) this.noise({ at: i * 0.06, dur: 0.07, vol: 0.4, freq: 2000 + Math.random() * 5000, q: 1.5 }); this.tone(1400, { at: 0.05, dur: 0.6, type: 'square', vol: 0.05, slide: 0.15 }); }
   scramble() { for (let i = 0; i < 6; i++) this.noise({ at: i * 0.05, dur: 0.08, vol: 0.18, freq: 1200 + i * 300, q: 3 }); }
   levelUp() { [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => this.tone(523 * Math.pow(2, s / 12), { at: i * 0.08, dur: 0.22, type: 'triangle', vol: 0.3 })); }
   alarm() { this.tone(880, { dur: 0.1, type: 'square', vol: 0.08 }); }

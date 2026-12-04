@@ -9,6 +9,6 @@ export const store = {
 export const freshStats = () => ({
   classic: { played: 0, best: 0, bestLevel: 0 },
   action: { played: 0, best: 0, bestLevel: 0 },
-  words: 0, letters: 0, longest: '', bestWord: null, bonusWords: 0, embersCleared: 0,
+  words: 0, letters: 0, longest: '', bestWord: null, bonusWords: 0, sparksGrounded: 0,
   gems: { mint: 0, amber: 0, cobalt: 0, prism: 0 }, scrambles: 0, stashesDone: 0, firstPlayed: null,
 });

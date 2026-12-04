@@ -7,7 +7,7 @@ const SVG = `
     <linearGradient id="rbMetal" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#f6f7fd"/><stop offset=".55" stop-color="#d3d8ea"/><stop offset="1" stop-color="#a3abc6"/>
     </linearGradient>
-    <radialGradient id="rbFlame" cx=".5" cy=".15" r=".85">
+    <radialGradient id="rbThrust" cx=".5" cy=".15" r=".85">
       <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="var(--face)"/><stop offset="1" stop-color="var(--face)" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="rbScreen" cx=".5" cy=".4" r=".75">
@@ -15,7 +15,7 @@ const SVG = `
     </radialGradient>
   </defs>
   <g class="rb-float">
-    <ellipse class="rb-flame" cx="60" cy="121" rx="8" ry="11" fill="url(#rbFlame)"/>
+    <ellipse class="rb-thrust" cx="60" cy="121" rx="8" ry="11" fill="url(#rbThrust)"/>
     <g class="rb-body">
       <g class="rb-arm rb-arm-l">
         <path d="M42 95 Q29 99 27 110" stroke="#8790b0" stroke-width="4.5" fill="none" stroke-linecap="round"/>
@@ -69,6 +69,7 @@ const SVG = `
       <text class="rb-fx rb-q" x="100" y="16">?</text>
       <text class="rb-fx rb-bang" x="101" y="16">!</text>
       <g class="rb-fx rb-notes"><text x="100" y="22">♪</text><text x="10" y="18">♫</text></g>
+      <g class="rb-fx rb-bolts"><path d="M4 30 L14 40 L8 42 L20 56"/><path d="M116 30 L106 40 L112 42 L100 56"/><path d="M40 4 L48 14 L43 15 L52 24"/><path d="M80 4 L72 14 L77 15 L68 24"/></g>
       <g class="rb-fx rb-zzz"><text x="98" y="24">z</text><text x="105" y="12">z</text><text x="112" y="0">Z</text></g>
     </g>
   </g>
@@ -95,6 +96,7 @@ const MOODS = {
   bored:     { eyes: 'half',    mouth: 'flat',  face: '#9aa7bd', anim: 'sag' },
   sleep:     { eyes: 'closed',  mouth: 'flat',  face: '#56658a', anim: 'sleep', fx: 'zzz', dim: 1 },
   startle:   { eyes: 'wide',    mouth: 'o',     face: '#ffffff', anim: 'startle', fx: 'bang' },
+  zapped:    { eyes: 'x',       mouth: 'wave',  face: '#fff36b', anim: 'zap', fx: 'bolts', alarm: 1 },
   wave:      { eyes: 'happy',   mouth: 'smile', face: '#6ff3ff', anim: 'hover', act: 'wave', blush: 1 },
 };
 
@@ -106,7 +108,7 @@ export class Robot {
   constructor(el, opts = {}) {
     // Gradient ids must be unique per copy, or a copy on a hidden screen breaks the others.
     const uid = 'r' + (++Robot.count);
-    el.innerHTML = SVG.replace(/rb(Metal|Flame|Screen)/g, (m) => m + uid);
+    el.innerHTML = SVG.replace(/rb(Metal|Thrust|Screen)/g, (m) => m + uid);
     this.el = el;
     this.svg = el.querySelector('svg');
     this.lookEl = this.svg.querySelector('.rb-look');
