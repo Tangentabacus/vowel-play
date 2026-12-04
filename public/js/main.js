@@ -4,6 +4,7 @@ import { store, freshStats } from './store.js';
 import { Sfx } from './audio.js';
 import { QUIPS } from './quips.js';
 import { Robot } from './robot.js';
+import { Journal, reportRepo } from './journal.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -41,6 +42,9 @@ function levelUpBg(level) {
 // ---------- persistent state ----------
 const sfx = new Sfx();
 const settings = store.get('settings', { sound: true });
+const journal = new Journal(settings);
+journal.sessionStart();
+let inputMode = 'tap'; // how the current word is being built: tap, drag or type
 sfx.enabled = settings.sound;
 document.body.classList.toggle('muted', !settings.sound);
 
@@ -356,6 +360,7 @@ async function startGame(mode, resume) {
   game = new Game(mode, dict, hoards, hoardProgress);
   const saved = resume ? store.get('save.' + mode, null) : null;
   if (saved) game.load(saved); else { game.start(); store.del('save.' + mode); }
+  journal.track(saved ? 'resume' : 'start', { mode });
   game.listener = onGameEvent;
   if (!stats.firstPlayed) stats.firstPlayed = new Date().toISOString().slice(0, 10);
   closeOverlay();
@@ -600,6 +605,7 @@ async function runIntro() {
   settings.introSeen = true;
   store.set('settings', settings);
   window.__introEnd = skipped ? Date.now() : 0;
+  journal.track('intro', { how: skipped ? 'skipped' : 'watched' });
   game = null;
   return skipped;
 }
@@ -618,6 +624,7 @@ function submit() {
     const bar = $('#wordBar');
     bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake');
     mood('confused', 1100);
+    journal.track('invalid');
     if (Math.random() < 0.6) say('invalid');
     return;
   }
@@ -629,6 +636,9 @@ function submit() {
   if (res.word.length > (stats.longest || '').length) stats.longest = res.word;
   if (!stats.bestWord || res.points > stats.bestWord.points) stats.bestWord = { word: res.word, points: res.points };
   if (res.bonusWord) stats.bonusWords++;
+  journal.track('word', { len: res.word.length, input: inputMode, sparks: sparksUsed, gems: res.gems, score: game.score });
+  if (res.bonusWord) journal.track('bonus');
+  inputMode = 'tap';
 
   // fx
   sfx.word(res.word.length);
@@ -682,6 +692,7 @@ function scramble() {
   if (!canPlay()) return;
   game.scramble();
   stats.scrambles++;
+  journal.track('scramble');
   lastKey = '';
   // letters changed in place: refresh every tile with a little wiggle
   for (const el of tileEls.values()) addFx(el, 'flash', 750);
@@ -698,12 +709,14 @@ function onGameEvent(type, data) {
       mood('flinch', 600);
       break;
     case 'sparkSpawn':
+      journal.track('spark');
       sfx.spark();
       if (Math.random() < 0.5) say('spark');
       { const p = game.find(data.id); if (p) bot.glance(tileScreenPoint(p), 1400); }
       mood('alarm', 800);
       break;
     case 'gem':
+      journal.track('gem', { kind: data.kind });
       setTimeout(() => sfx.gem(), 250);
       { const p = game.find(data.tile.id); if (p) bot.glance(tileScreenPoint(p), 1500); }
       mood('impressed', 1300);
@@ -715,6 +728,7 @@ function onGameEvent(type, data) {
       say('scramble');
       break;
     case 'levelUp':
+      journal.track('level', { level: data });
       levelUpBg(data);
       setTimeout(() => sfx.levelUp(), 200);
       toast(`Level ${data}!`, 'gold');
@@ -722,10 +736,12 @@ function onGameEvent(type, data) {
       mood('dance', 2200);
       break;
     case 'stashUnlocked':
+      journal.track('stash');
       setTimeout(() => toast(`New stash: ${data.icon} ${data.name}`, 'gold'), 600);
       break;
     case 'stashComplete':
       stats.stashesDone++;
+      journal.track('stashDone');
       break;
     case 'gameOver':
       setTimeout(() => endGame(), 50);
@@ -799,6 +815,7 @@ function endGame() {
   bot.setBase('sad');
   say('over');
   render();
+  journal.track('zapped', { mode: game.mode, level: game.level, score: game.score });
   const m = stats[game.mode];
   const records = [];
   m.played++;
@@ -837,6 +854,7 @@ board.addEventListener('pointerdown', (e) => {
   else if (idx >= 0) { game.selection = sel.slice(0, idx + 1); sfx.deselect(); }
   else if (!sel.length || isAdjacent(game.find(sel[sel.length - 1]), hit)) { sel.push(hit.t.id); sfx.select(sel.length); }
   else { game.selection = [hit.t.id]; sfx.select(1); }
+  if (game.selection.length <= 1) inputMode = 'tap';
   lastKey = '';
   render();
 });
@@ -851,7 +869,7 @@ board.addEventListener('pointermove', (e) => {
   if (sel.length >= 2 && hit.t.id === sel[sel.length - 2]) {
     sel.pop(); sfx.deselect(); drag.moved = true; render();
   } else if (!sel.includes(hit.t.id) && last && isAdjacent(game.find(last), hit)) {
-    sel.push(hit.t.id); sfx.select(sel.length); drag.moved = true; render();
+    sel.push(hit.t.id); sfx.select(sel.length); drag.moved = true; inputMode = 'drag'; render();
   }
 });
 
@@ -898,7 +916,7 @@ document.addEventListener('keydown', (e) => {
     const cur = game.currentWord();
     if (k === 'u' && lastKey === 'q' && cur.endsWith('qu')) { lastKey = 'u'; return; }
     const path = game.findPath(cur + (k === 'q' ? 'qu' : k));
-    if (path) { game.selection = path; sfx.select(path.length); }
+    if (path) { game.selection = path; sfx.select(path.length); inputMode = 'type'; }
     else {
       sfx.invalid();
       const bar = $('#wordBar'); bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake');
@@ -917,6 +935,7 @@ function loop(ts) {
   bot.allowBored = canPlay();
   bot.tick(ts);
   menuBot.tick(ts);
+  journal.tick(dt, canPlay() && !paused, playState());
   if (!game || game.mode !== 'action' || game.over || paused || !canPlay()) return;
   const changed = game.tick(dt);
   if (game.over) return;
@@ -935,7 +954,15 @@ requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { save(); if (game?.mode === 'action' && canPlay()) openPause(); }
 });
-window.addEventListener('pagehide', save);
+window.addEventListener('pagehide', () => { save(); journal.stop(playState()); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) journal.stop(playState()); });
+window.addEventListener('error', (e) => journal.track('error', { msg: (e.message || '') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '') }));
+
+// Where the player is right now, for the journal's "last stopped at".
+function playState() {
+  if (!game || intro || !$('#game').classList.contains('active')) return { mode: 'menu' };
+  return { mode: game.mode, lvl: game.level, words: game.words.length, over: !!game.over };
+}
 window.addEventListener('resize', () => requestAnimationFrame(layout));
 
 // ---------- overlays ----------
@@ -1041,7 +1068,17 @@ function openStats() {
       <div class="stat"><span>Sparks grounded</span><b>${s.sparksGrounded}</b></div>
       <div class="stat"><span>Gems used</span><b>${Object.values(s.gems).reduce((a, b) => a + b, 0)}</b></div>
       <div class="stat"><span>Stashes done</span><b>${s.stashesDone} / ${hoards.length}</b></div>
-      <div class="stat"><span>Rummages</span><b>${s.scrambles}</b></div>
+      <div class="stat"><span>Reshuffles</span><b>${s.scrambles}</b></div>
+    </div>
+    <h3>Field reports</h3>
+    <p class="small">Vowel Play keeps an anonymous play journal in this browser: sessions, play time, how far games get and how they end, and word lengths (never the words). No names, nothing that identifies you, and nothing leaves unless you send it. A report opens as a public GitHub issue you can read before submitting. <a href="stats/" target="_blank" rel="noopener">See what players have learned</a>.</p>
+    <div class="report-row">
+      <button class="btn ghost" data-action="report-toggle">Journal: <b>${journal.on ? 'On' : 'Off'}</b></button>
+      <span class="small">${journal.on ? esc(journal.summary()) : 'Off: nothing is recorded'}</span>
+    </div>
+    <div class="btns">
+      <button class="btn" data-action="report-send" ${journal.on ? '' : 'disabled'}>📨 Send a field report</button>
+      <button class="btn ghost" data-action="report-view" ${journal.on ? '' : 'disabled'}>What's in it?</button>
     </div>
     <div class="btns"><button class="btn ghost" data-action="reset-stats">Reset stats</button><button class="btn primary" data-action="close">Done</button></div>`);
 }
@@ -1110,6 +1147,27 @@ document.addEventListener('click', (e) => {
     case 'reset-stats':
       if (confirm('Reset all stats? Stash progress is kept.')) { Object.assign(stats, freshStats()); save(); openStats(); }
       break;
+    case 'report-toggle':
+      settings.reports = !journal.on;
+      store.set('settings', settings);
+      if (journal.on) journal.save(); else store.del('journal');
+      if (!journal.on) journal.load();
+      openStats();
+      break;
+    case 'report-send': {
+      if (!journal.on) break;
+      const { title, body } = journal.report(playState());
+      journal.J.reports++; journal.save();
+      window.open(`https://github.com/${reportRepo()}/issues/new?template=field-report.md&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
+      openStats();
+      break;
+    }
+    case 'report-view': {
+      const { body } = journal.report(playState());
+      openOverlay(`<h2>What a field report contains</h2><p class="small">Nothing is sent unless you press Send and then Submit on GitHub.</p><pre class="report-pre">${esc(body)}</pre>
+        <div class="btns"><button class="btn ghost" data-action="stats">Back</button><button class="btn primary" data-action="report-send">📨 Send it</button></div>`);
+      break;
+    }
     case 'sound':
       settings.sound = !settings.sound;
       sfx.enabled = settings.sound;

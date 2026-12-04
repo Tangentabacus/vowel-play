@@ -21,6 +21,11 @@ No install, no account. Open the page and play. Saves, stats and stash progress 
 - A ~20-second scripted intro on first play (tap anywhere to skip; replay it from How to play)
 - Tap, drag, or type
 
+## Field reports and public stats
+The game keeps an anonymous play journal in the browser: sessions, play time, how far games get and how they end, word *lengths* (never the words), how words are entered, gems, sparks, the intro, device type and errors. It uses a random id and dates without times, and players can switch it off in **Stats**.
+
+Nothing leaves the browser unless the player presses **Stats → Send a field report**, which opens a prefilled public GitHub issue they read before submitting ("What's in it?" shows it first). The **Field reports** workflow (`.github/workflows/field-reports.yml`) collects those issues, closes each with a thank-you, and rebuilds the public page at [`/stats/`](https://tangentabacus.github.io/vowel-play/stats/) with `tools/build-stats.cjs`. Reports are untrusted: only the exact keys the game writes are kept, every number is clamped, errors are shown only by code location, and everything is HTML-escaped. Each player counts once, by their latest report.
+
 ## The dictionary
 `tools/build-dictionary.mjs` merges:
 - [ENABLE](https://github.com/dolph/dictionary) (public domain)

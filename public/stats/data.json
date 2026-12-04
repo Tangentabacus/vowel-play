@@ -1,0 +1,37 @@
+{
+ "generated": "2026-12-04",
+ "reports": 0,
+ "players": 0,
+ "hours": 0,
+ "medPlayMin": 0,
+ "medSessionMin": 0,
+ "medSessions": 0,
+ "returning": 0,
+ "words": 0,
+ "invalidPer100": 0,
+ "avgLen": 0,
+ "bestLevel": {},
+ "stopLevel": {},
+ "stopWhere": {},
+ "modes": {
+  "Classic": 0,
+  "Action": 0
+ },
+ "ends": {},
+ "gameLevels": {
+  "Classic": [],
+  "Action": []
+ },
+ "lengths": {},
+ "inputs": {},
+ "firsts": {},
+ "gems": {},
+ "sparks": {},
+ "intro": {},
+ "devices": {},
+ "installed": 0,
+ "soundOff": 0,
+ "errors": 0,
+ "errorMsgs": {},
+ "versions": {}
+}
