@@ -11,9 +11,9 @@ export class Dictionary {
       fetch(base + 'words.txt' + v).then((r) => r.text()),
       fetch(base + 'common.txt' + v).then((r) => r.text()),
     ]);
-    this.list = words.split('\n').filter(Boolean);
+    this.list = words.split(/\r?\n/).filter(Boolean);
     this.set = new Set(this.list);
-    this.common = common.split('\n').filter(Boolean);
+    this.common = common.split(/\r?\n/).filter(Boolean);
     return this;
   }
   has(w) { return this.set.has(w); }
