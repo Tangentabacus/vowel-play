@@ -1,0 +1,1 @@
+# Extra words to keep out of the game (one per line). Lines starting with # are ignored.

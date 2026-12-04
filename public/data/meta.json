@@ -1,0 +1,11 @@
+{
+  "built": "2026-12-04",
+  "words": 193899,
+  "common": 4754,
+  "sources": [
+    "ENABLE (public domain)",
+    "Wordnik wordlist-20210729.txt (MIT)",
+    "google-10000-english (no swears)",
+    "LDNOOBW blocklist (CC BY 4.0)"
+  ]
+}

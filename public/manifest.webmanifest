@@ -1,0 +1,10 @@
+{
+  "name": "Vowel Play",
+  "short_name": "Vowel Play",
+  "description": "A word game with a little arson.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#120f1c",
+  "theme_color": "#120f1c",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

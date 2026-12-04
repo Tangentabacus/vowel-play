@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vowel Play</title>
+  <meta name="description" content="Vowel Play: link letters on a honeycomb, spell long words, and keep the embers from burning through. A word game with a little arson.">
+  <meta name="theme-color" content="#120f1c">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="bg" aria-hidden="true"></div>
+
+  <!-- ================= MENU ================= -->
+  <main id="menu" class="screen active">
+    <div class="menu-card">
+      <div class="logo" aria-label="Vowel Play">
+        <div class="logo-row">
+          <span class="lt">V</span><span class="lt v">O</span><span class="lt">W</span><span class="lt v">E</span><span class="lt">L</span>
+        </div>
+        <div class="logo-row second">
+          <span class="lt fire">P</span><span class="lt">L</span><span class="lt v">A</span><span class="lt">Y</span>
+        </div>
+      </div>
+      <p class="tagline">A word game with a little arson.</p>
+      <div class="menu-mascot mascot" data-mood="idle"></div>
+      <div class="menu-buttons">
+        <button class="btn primary" data-action="continue-classic" hidden>Continue Classic</button>
+        <button class="btn primary" data-action="new-classic">Classic <small>untimed, turn by turn</small></button>
+        <button class="btn" data-action="continue-action" hidden>Continue Action</button>
+        <button class="btn hot" data-action="new-action">Action <small>embers on a clock</small></button>
+        <div class="menu-row">
+          <button class="btn ghost" data-action="stashes">Stashes</button>
+          <button class="btn ghost" data-action="stats">Stats</button>
+          <button class="btn ghost" data-action="howto">How to play</button>
+        </div>
+      </div>
+      <p class="dict-status" id="dictStatus">Loading dictionary…</p>
+    </div>
+  </main>
+
+  <!-- ================= GAME ================= -->
+  <main id="game" class="screen">
+    <header class="topbar">
+      <button class="icon-btn" data-action="pause" title="Menu (Esc)" aria-label="Menu">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="mode-label" id="modeLabel">Classic</div>
+      <div class="score-wrap"><span class="score-label">Score</span><span id="score">0</span></div>
+      <button class="icon-btn" data-action="sound" title="Sound" aria-label="Toggle sound">
+        <svg viewBox="0 0 24 24" class="snd-on"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg viewBox="0 0 24 24" class="snd-off"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
+      </button>
+    </header>
+
+    <div class="play">
+      <aside class="side">
+        <div class="card mascot-card">
+          <button class="mascot game-mascot" data-mood="idle" data-action="scramble" title="Click Bandit to rummage the board (embers rush in!)" aria-label="Scramble the board"></button>
+          <div class="bubble" id="bubble">Link letters. Make words. Don't let the embers hit the floor.</div>
+        </div>
+
+        <div class="card level-card">
+          <div class="row"><span class="label">Level</span><b id="level">1</b></div>
+          <div class="bar"><div id="levelBar"></div></div>
+          <div class="row small"><span id="levelNext">0 / 600</span><span id="timerInfo"></span></div>
+        </div>
+
+        <div class="card bonus-card">
+          <span class="label">Bonus word</span>
+          <div id="bonusWord" class="bonus-word">-----</div>
+          <span class="small" id="bonusInfo">Spell it for big points</span>
+        </div>
+
+        <div class="card words-card">
+          <span class="label">Best this game</span>
+          <div id="bestWord" class="best-word">—</div>
+          <ol id="recent" class="recent"></ol>
+        </div>
+      </aside>
+
+      <section class="center">
+        <div class="word-bar" id="wordBar">
+          <div id="word" class="word"><span class="hint">Tap or drag letters</span></div>
+          <div id="wordScore" class="word-score"></div>
+        </div>
+        <div class="board-wrap" id="boardWrap">
+          <div class="board" id="board">
+            <svg class="path" id="path"><polyline id="pathLine" /></svg>
+          </div>
+        </div>
+        <div class="controls">
+          <button class="btn ghost" data-action="clear" title="Clear (Esc)">Clear</button>
+          <button class="btn primary submit" id="submitBtn" data-action="submit" title="Submit (Enter)" disabled>Submit</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= OVERLAY ================= -->
+  <div id="overlay" class="overlay" hidden>
+    <div class="panel" role="dialog" aria-modal="true">
+      <button class="close icon-btn" data-action="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div id="panelBody"></div>
+    </div>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+  <div id="fx" aria-hidden="true"></div>
+
+  <footer class="credits">
+    Words: ENABLE (public domain) · Wordnik wordlist (MIT) · curated &amp; filtered. <span id="dictMeta"></span>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

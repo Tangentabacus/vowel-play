@@ -1,0 +1,703 @@
+import { Game, ROWS, POINTS, GEMS, levelTarget, isAdjacent } from './game.js';
+import { Dictionary } from './dict.js';
+import { store, freshStats } from './store.js';
+import { Sfx } from './audio.js';
+import { MASCOT_SVG, QUIPS } from './mascot.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const fmt = (n) => n.toLocaleString();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const showCh = (ch) => (ch === 'qu' ? 'Qu' : ch.toUpperCase());
+const HUES = [265, 222, 192, 160, 300, 330, 18, 245, 140, 205];
+
+// ---------- persistent state ----------
+const sfx = new Sfx();
+const settings = store.get('settings', { sound: true });
+sfx.enabled = settings.sound;
+document.body.classList.toggle('muted', !settings.sound);
+
+function loadStats() {
+  const s = store.get('stats', {});
+  const base = freshStats();
+  for (const k of Object.keys(base)) {
+    if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) base[k] = { ...base[k], ...(s[k] || {}) };
+    else if (k in s) base[k] = s[k];
+  }
+  return base;
+}
+const stats = loadStats();
+const hoardProgress = store.get('hoards', {});
+let hoards = [];
+
+const dict = new Dictionary();
+const ready = Promise.all([
+  dict.load(),
+  fetch('data/hoards.json').then((r) => r.json()).then((h) => { hoards = h; }),
+]).then(() => {
+  $('#dictStatus').textContent = `${fmt(dict.list.length)} words ready`;
+  if (dict.meta) $('#dictMeta').textContent = `${fmt(dict.meta.words)} words · updated ${dict.meta.built}`;
+}).catch((err) => {
+  console.error(err);
+  $('#dictStatus').textContent = 'Could not load the dictionary. Check your connection and reload.';
+});
+
+// ---------- DOM ----------
+const board = $('#board');
+const pathLine = $('#pathLine');
+const tileEls = new Map();
+let S = 34;
+let game = null;
+let burnedIds = new Set();
+let drag = null;
+let lastKey = '';
+let paused = false;
+let moodTimer = 0;
+let bubbleTimer = 0;
+let lastSave = 0;
+let lastFuseSecond = -1;
+
+$$('.mascot').forEach((el) => { el.innerHTML = MASCOT_SVG; });
+
+function show(id) {
+  $$('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+  if (id === 'menu') refreshMenu();
+}
+
+function refreshMenu() {
+  for (const mode of ['classic', 'action']) {
+    $(`[data-action="continue-${mode}"]`).hidden = !store.get('save.' + mode, null);
+  }
+  document.documentElement.style.setProperty('--hue', 265);
+}
+
+// ---------- board geometry ----------
+const pos = (c, r) => [c * 1.5 * S, (r + (c & 1 ? 0.5 : 0)) * 1.732 * S];
+const center = (c, r) => { const [x, y] = pos(c, r); return [x + S, y + 0.866 * S]; };
+
+function layout() {
+  if (!game) return;
+  const wrap = $('#boardWrap');
+  const W = wrap.clientWidth - 6, H = wrap.clientHeight - 6;
+  S = Math.max(16, Math.min(W / 11, H / (ROWS * 1.732 + 0.866), 46));
+  document.documentElement.style.setProperty('--s', S + 'px');
+  board.style.width = 11 * S + 'px';
+  board.style.height = (ROWS * 1.732 + 0.866) * S + 'px';
+  board.style.clipPath = `inset(-${S * 0.3}px -${S}px -${S * 1.2}px -${S}px)`;
+  for (const el of tileEls.values()) el.classList.add('no-anim');
+  render();
+  requestAnimationFrame(() => { for (const el of tileEls.values()) el.classList.remove('no-anim'); });
+}
+
+// ---------- rendering ----------
+function makeTileEl(t) {
+  const el = document.createElement('div');
+  el.dataset.id = t.id;
+  el.innerHTML = '<div class="hex"><span class="ch"></span><span class="pt"></span></div>';
+  el._fx = new Set();
+  return el;
+}
+
+function addFx(el, cls, ms) {
+  el._fx.add(cls);
+  el.classList.add(cls);
+  setTimeout(() => { el._fx.delete(cls); el.classList.remove(cls); }, ms);
+}
+
+function paintTile(el, t, sel) {
+  const cls = ['tile', 'k-' + t.kind];
+  if (sel) cls.push('sel');
+  if (t.warned) cls.push('warned');
+  for (const f of el._fx) cls.push(f);
+  if (el.classList.contains('no-anim')) cls.push('no-anim');
+  const name = cls.join(' ');
+  if (el.className !== name) el.className = name;
+  const ch = el.querySelector('.ch');
+  const text = showCh(t.ch);
+  if (ch.textContent !== text) { ch.textContent = text; ch.classList.toggle('qu', t.ch === 'qu'); }
+  const pts = Math.round(POINTS[t.ch]);
+  el.querySelector('.pt').textContent = pts > 1 ? pts : '';
+  // gem durability pips (only once damaged)
+  let hp = el.querySelector('.hp');
+  const max = GEMS[t.kind]?.hp;
+  if (max && t.hp < max) {
+    if (!hp) { hp = document.createElement('div'); hp.className = 'hp'; el.querySelector('.hex').append(hp); }
+    hp.innerHTML = '<i></i>'.repeat(t.hp);
+  } else if (hp) hp.remove();
+  // action-mode fuse
+  let fuse = el.querySelector('.fuse');
+  if (game.mode === 'action' && t.kind === 'fire' && t.deadline != null) {
+    if (!fuse) { fuse = document.createElement('div'); fuse.className = 'fuse'; el.append(fuse); }
+    fuse.textContent = Math.max(0, Math.ceil(t.deadline - game.time));
+  } else if (fuse) fuse.remove();
+}
+
+function render() {
+  if (!game) return;
+  const seen = new Set();
+  const sel = new Set(game.selection);
+  for (const { t, c, r } of game.tiles()) {
+    seen.add(t.id);
+    let el = tileEls.get(t.id);
+    const [x, y] = pos(c, r);
+    if (!el) {
+      el = makeTileEl(t);
+      tileEls.set(t.id, el);
+      board.append(el);
+      const [sx, sy] = pos(c, r - (t.enter || 0) - 0.3);
+      el.className = 'tile no-anim';
+      el.style.transform = `translate(${sx}px, ${sy}px)`;
+      el.getBoundingClientRect();
+      el.classList.remove('no-anim');
+      el.style.transitionDuration = t.enter ? `${0.24 + Math.min(t.enter, 8) * 0.025}s` : '';
+    }
+    delete t.enter;
+    if (t.scorch) { delete t.scorch; addFx(el, 'scorch', 520); }
+    if (t.flash) { delete t.flash; addFx(el, 'flash', 750); }
+    el.style.transform = `translate(${x}px, ${y}px)`;
+    paintTile(el, t, sel.has(t.id));
+  }
+  for (const [id, el] of tileEls) {
+    if (seen.has(id)) continue;
+    tileEls.delete(id);
+    el.className = el.className.replace(/\bsel\b/, '') + (burnedIds.has(id) ? ' burnt' : ' gone');
+    setTimeout(() => el.remove(), 520);
+  }
+  burnedIds.clear();
+  drawPath();
+  updateWord();
+  updateDanger();
+}
+
+function drawPath() {
+  const pts = game.selectedTiles().map(({ c, r }) => center(c, r).join(','));
+  pathLine.setAttribute('points', pts.length > 1 ? pts.join(' ') : '');
+}
+
+function updateWord() {
+  const word = game.currentWord();
+  const valid = game.isValid(word);
+  const bar = $('#wordBar');
+  bar.classList.toggle('valid', valid);
+  board.classList.toggle('valid', valid);
+  const hot = game.over ? [] : game.fires().filter((p) => p.t.warned);
+  bar.classList.toggle('danger', hot.length > 0);
+  const hint = !hot.length ? 'Tap, drag, or type letters'
+    : game.mode === 'classic' ? 'Ember on the floor! Use it in this word'
+    : `Ember on the floor! ${Math.max(0, Math.ceil(Math.min(...hot.map((p) => p.t.deadline ?? game.time + 10)) - game.time))}s to use it`;
+  $('#word').innerHTML = word ? esc(word) : `<span class="hint">${hint}</span>`;
+  $('#wordScore').textContent = valid ? '+' + fmt(game.scoreFor(game.selectedTiles())) : '';
+  $('#submitBtn').disabled = !valid;
+}
+
+function updateHUD() {
+  $('#score').textContent = fmt(game.score);
+  $('#level').textContent = game.level;
+  const target = levelTarget(game.level);
+  $('#levelBar').style.width = Math.min(100, (game.progress / target) * 100) + '%';
+  $('#levelNext').textContent = `${fmt(game.progress)} / ${fmt(target)}`;
+  $('#bonusWord').textContent = game.bonusWord;
+  $('#bonusInfo').textContent = game.bonusFound ? `Found ${game.bonusFound} · next worth ${fmt(300 * (game.bonusFound + 1))}` : 'Spell it for big points';
+  $('#bestWord').innerHTML = game.best ? `${esc(game.best.word)}<small>${fmt(game.best.points)}</small>` : '—';
+  $('#recent').innerHTML = game.words.slice(-7).reverse().map((w) => `<li><span>${esc(w.word)}</span><span>${fmt(w.points)}</span></li>`).join('');
+  $('#modeLabel').textContent = game.mode === 'classic' ? 'Classic' : 'Action';
+  document.documentElement.style.setProperty('--hue', HUES[(game.level - 1) % HUES.length]);
+}
+
+function updateDanger() {
+  const hot = game.fires().filter((p) => p.t.warned);
+  board.classList.toggle('danger', hot.length > 0);
+  baseMood();
+}
+
+// ---------- mascot ----------
+function baseMood() {
+  if (moodTimer) return;
+  const m = game?.over ? 'sad' : game?.fires().some((p) => p.t.warned) ? 'worried' : 'idle';
+  $('.game-mascot').dataset.mood = m;
+}
+function mood(m, ms = 1200) {
+  clearTimeout(moodTimer);
+  $('.game-mascot').dataset.mood = m;
+  moodTimer = setTimeout(() => { moodTimer = 0; baseMood(); }, ms);
+}
+function say(kind, text) {
+  const b = $('#bubble');
+  b.textContent = text || pick(QUIPS[kind]);
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  clearTimeout(bubbleTimer);
+}
+
+// ---------- fx ----------
+function toast(text, cls = '') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + cls;
+  t.textContent = text;
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), 2900);
+}
+function floatText(text, x, y, color) {
+  const f = document.createElement('div');
+  f.className = 'float';
+  f.textContent = text;
+  f.style.left = x + 'px'; f.style.top = y + 'px';
+  if (color) f.style.color = color;
+  $('#fx').append(f);
+  setTimeout(() => f.remove(), 1000);
+}
+function sparks(x, y, color, n = 7) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('div');
+    s.className = 'spark';
+    const a = Math.random() * Math.PI * 2, d = 25 + Math.random() * 45;
+    s.style.cssText = `left:${x}px;top:${y}px;background:${color};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px`;
+    $('#fx').append(s);
+    setTimeout(() => s.remove(), 750);
+  }
+}
+const KIND_COLOR = { normal: '#ffe9b8', mint: '#7fe0a8', amber: '#ffc94a', cobalt: '#6f9bff', prism: '#ff9ad5', fire: '#ff6a2c' };
+
+function screenCenter(c, r) {
+  const rect = board.getBoundingClientRect();
+  const [x, y] = center(c, r);
+  return [rect.left + x, rect.top + y];
+}
+
+// ---------- game lifecycle ----------
+async function startGame(mode, resume) {
+  await ready;
+  if (!dict.list) return;
+  for (const el of tileEls.values()) el.remove();
+  tileEls.clear();
+  game = new Game(mode, dict, hoards, hoardProgress);
+  const saved = resume ? store.get('save.' + mode, null) : null;
+  if (saved) game.load(saved); else { game.start(); store.del('save.' + mode); }
+  game.listener = onGameEvent;
+  if (!stats.firstPlayed) stats.firstPlayed = new Date().toISOString().slice(0, 10);
+  closeOverlay();
+  show('game');
+  $('.game-mascot').dataset.mood = 'idle';
+  moodTimer = 0;
+  say('start', saved ? 'Welcome back! Right where you left it.' : undefined);
+  updateHUD();
+  requestAnimationFrame(layout);
+  paused = false;
+  if (mode === 'action' && saved) openPause();
+  save();
+}
+
+function save() {
+  if (game && !game.over) store.set('save.' + game.mode, game.toJSON());
+  store.set('stats', stats);
+  store.set('hoards', hoardProgress);
+  lastSave = performance.now();
+}
+
+function canPlay() { return game && !game.over && $('#overlay').hidden && $('#game').classList.contains('active'); }
+
+function submit() {
+  if (!canPlay()) return;
+  const tiles = game.selectedTiles();
+  if (!tiles.length) return;
+  const spots = tiles.map((p) => ({ xy: screenCenter(p.c, p.r), kind: p.t.kind }));
+  const embers = tiles.filter((p) => p.t.kind === 'fire').length;
+  const res = game.submit();
+  if (!res) {
+    sfx.invalid();
+    const bar = $('#wordBar');
+    bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake');
+    if (Math.random() < 0.6) say('invalid');
+    return;
+  }
+  // stats
+  stats.words++;
+  stats.letters += res.word.length;
+  stats.embersCleared += embers;
+  for (const g of res.gems) stats.gems[g]++;
+  if (res.word.length > (stats.longest || '').length) stats.longest = res.word;
+  if (!stats.bestWord || res.points > stats.bestWord.points) stats.bestWord = { word: res.word, points: res.points };
+  if (res.bonusWord) stats.bonusWords++;
+
+  // fx
+  sfx.word(res.word.length);
+  for (const s of spots) sparks(s.xy[0], s.xy[1], KIND_COLOR[s.kind], res.word.length >= 6 ? 10 : 6);
+  const wb = $('#wordBar').getBoundingClientRect();
+  floatText('+' + fmt(res.points), wb.left + wb.width / 2, wb.top + wb.height / 2, res.extras.length ? '#8ef4d3' : undefined);
+  res.extras.forEach((e, i) => setTimeout(() => toast(`${e.label}  +${fmt(e.points)}`, e.label.includes('complete') || e.label.startsWith('Bonus') ? 'gold' : 'good'), 150 + i * 220));
+  const sc = $('#score'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump');
+
+  if (res.bonusWord) { say('bonus'); mood('happy', 1500); }
+  else if (res.word.length >= 6) { say('great'); mood('happy', 1500); }
+  else if (res.word.length === 3) { if (Math.random() < 0.35) say('short'); }
+  else if (Math.random() < 0.4) { say('good'); mood('happy', 900); }
+  if (embers) say(undefined, pick(['Ember extinguished. Nice.', 'Fire? Handled.', 'Ssssss. Out it goes.']));
+
+  lastKey = '';
+  render();
+  updateHUD();
+  if (!game.over) save();
+}
+
+function clearSelection() {
+  if (!game?.selection.length) return false;
+  game.selection = [];
+  lastKey = '';
+  sfx.deselect();
+  render();
+  return true;
+}
+
+function scramble() {
+  if (!canPlay()) return;
+  game.scramble();
+  stats.scrambles++;
+  lastKey = '';
+  // letters changed in place: refresh every tile with a little wiggle
+  for (const el of tileEls.values()) addFx(el, 'flash', 750);
+  render();
+  updateHUD();
+  if (!game.over) save();
+}
+
+function onGameEvent(type, data) {
+  switch (type) {
+    case 'burn':
+      data.forEach((id) => burnedIds.add(id));
+      sfx.burn();
+      break;
+    case 'fireSpawn':
+      sfx.fire();
+      if (Math.random() < 0.5) say('fire');
+      break;
+    case 'gem':
+      setTimeout(() => sfx.gem(), 250);
+      toast(`${GEMS[data.kind].name} tile! ×${GEMS[data.kind].mult} word bonus`, '');
+      break;
+    case 'scramble':
+      sfx.scramble();
+      mood('spin', 600);
+      say('scramble');
+      break;
+    case 'levelUp':
+      setTimeout(() => sfx.levelUp(), 200);
+      toast(`Level ${data}!`, 'gold');
+      say('level');
+      mood('happy', 1500);
+      break;
+    case 'stashUnlocked':
+      setTimeout(() => toast(`New stash: ${data.icon} ${data.name}`, 'gold'), 600);
+      break;
+    case 'stashComplete':
+      stats.stashesDone++;
+      break;
+    case 'gameOver':
+      setTimeout(() => endGame(), 50);
+      break;
+  }
+}
+
+function endGame() {
+  sfx.gameOver();
+  clearTimeout(moodTimer); moodTimer = 0;
+  $('.game-mascot').dataset.mood = 'sad';
+  say('over');
+  render();
+  const m = stats[game.mode];
+  const records = [];
+  m.played++;
+  if (game.score > m.best) { m.best = game.score; records.push('score'); }
+  if (game.level > m.bestLevel) { m.bestLevel = game.level; records.push('level'); }
+  store.del('save.' + game.mode);
+  save();
+  const missed = game.bestOnBoard();
+  setTimeout(() => openGameOver(records, missed), 1100);
+}
+
+// ---------- input: pointer ----------
+function hitTest(e, f) {
+  const rect = board.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  let best = null, bd = Infinity;
+  for (const p of game.tiles()) {
+    const [cx, cy] = center(p.c, p.r);
+    const d = Math.hypot(cx - x, cy - y);
+    if (d < bd) { bd = d; best = p; }
+  }
+  return bd < f * S ? best : null;
+}
+
+board.addEventListener('pointerdown', (e) => {
+  sfx.ensure();
+  if (!canPlay()) return;
+  const hit = hitTest(e, 0.95);
+  if (!hit) return;
+  e.preventDefault();
+  board.setPointerCapture(e.pointerId);
+  drag = { moved: false, submitOnUp: false };
+  const sel = game.selection;
+  const idx = sel.indexOf(hit.t.id);
+  if (idx >= 0 && idx === sel.length - 1) drag.submitOnUp = true;
+  else if (idx >= 0) { game.selection = sel.slice(0, idx + 1); sfx.deselect(); }
+  else if (!sel.length || isAdjacent(game.find(sel[sel.length - 1]), hit)) { sel.push(hit.t.id); sfx.select(sel.length); }
+  else { game.selection = [hit.t.id]; sfx.select(1); }
+  lastKey = '';
+  render();
+});
+
+board.addEventListener('pointermove', (e) => {
+  if (!drag || !canPlay()) return;
+  const hit = hitTest(e, 0.72);
+  if (!hit) return;
+  const sel = game.selection;
+  const last = sel[sel.length - 1];
+  if (hit.t.id === last) return;
+  if (sel.length >= 2 && hit.t.id === sel[sel.length - 2]) {
+    sel.pop(); sfx.deselect(); drag.moved = true; render();
+  } else if (!sel.includes(hit.t.id) && last && isAdjacent(game.find(last), hit)) {
+    sel.push(hit.t.id); sfx.select(sel.length); drag.moved = true; render();
+  }
+});
+
+const endDrag = (e) => {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (e.type === 'pointerup' && d.submitOnUp && !d.moved) submit();
+};
+board.addEventListener('pointerup', endDrag);
+board.addEventListener('pointercancel', endDrag);
+
+// ---------- input: keyboard ----------
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!$('#overlay').hidden) {
+    if (e.key === 'Escape' && !$('#overlay .close').hidden) closeOverlay();
+    return;
+  }
+  if (!canPlay()) return;
+  const k = e.key.toLowerCase();
+  if (k === 'enter') { e.preventDefault(); submit(); }
+  else if (k === 'escape') { if (!clearSelection()) openPause(); }
+  else if (k === 'backspace') {
+    e.preventDefault();
+    if (game.selection.length) { game.selection.pop(); sfx.deselect(); lastKey = ''; render(); }
+  } else if (/^[a-z]$/.test(k)) {
+    sfx.ensure();
+    const cur = game.currentWord();
+    if (k === 'u' && lastKey === 'q' && cur.endsWith('qu')) { lastKey = 'u'; return; }
+    const path = game.findPath(cur + (k === 'q' ? 'qu' : k));
+    if (path) { game.selection = path; sfx.select(path.length); }
+    else {
+      sfx.invalid();
+      const bar = $('#wordBar'); bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake');
+    }
+    lastKey = k;
+    render();
+  }
+});
+
+// ---------- action-mode clock ----------
+let lastTs = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0;
+  lastTs = ts;
+  if (!game || game.mode !== 'action' || game.over || paused || !canPlay()) return;
+  const changed = game.tick(dt);
+  if (game.over) return;
+  if (changed) render();
+  // fuses + timer readout
+  const hot = game.fires().filter((p) => p.t.deadline != null);
+  if (hot.length) {
+    const secs = Math.ceil(Math.min(...hot.map((p) => p.t.deadline)) - game.time);
+    if (secs !== lastFuseSecond) { lastFuseSecond = secs; sfx.alarm(); render(); }
+  } else lastFuseSecond = -1;
+  $('#timerInfo').textContent = `Next burn ${Math.max(0, game.burnInterval - game.burnTimer).toFixed(1)}s`;
+  if (ts - lastSave > 3000) save();
+}
+requestAnimationFrame(loop);
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { save(); if (game?.mode === 'action' && canPlay()) openPause(); }
+});
+window.addEventListener('pagehide', save);
+window.addEventListener('resize', () => requestAnimationFrame(layout));
+
+// ---------- overlays ----------
+function openOverlay(html, { closable = true } = {}) {
+  $('#panelBody').innerHTML = html;
+  $('#overlay .close').hidden = !closable;
+  $('#overlay').hidden = false;
+  $('#overlay').dataset.closable = closable ? '1' : '';
+}
+function closeOverlay() { $('#overlay').hidden = true; }
+$('#overlay').addEventListener('pointerdown', (e) => {
+  if (e.target.id === 'overlay' && $('#overlay').dataset.closable) closeOverlay();
+});
+
+function openPause() {
+  openOverlay(`
+    <h2>Paused</h2>
+    <p>Your game is saved on this device. Pick up any time.</p>
+    <div class="btns">
+      <button class="btn primary" data-action="close">Resume</button>
+      <button class="btn ghost" data-action="howto">How to play</button>
+    </div>
+    <div class="btns">
+      <button class="btn ghost" data-action="menu">Save &amp; quit to menu</button>
+      <button class="btn ghost" data-action="restart">Restart</button>
+    </div>`);
+}
+
+function openGameOver(records, missed) {
+  const g = game;
+  const rec = (k) => (records.includes(k) ? ' new' : '');
+  openOverlay(`
+    <h2>${g.mode === 'classic' ? 'Burned down!' : 'Smoked out!'}</h2>
+    <p>An ember reached the floor. Bandit is sweeping up the ashes.</p>
+    <div class="big-score">${fmt(g.score)}${records.includes('score') ? '<span class="chip">New best!</span>' : ''}</div>
+    <div class="stat-grid">
+      <div class="stat${rec('level')}"><span>Level</span><b>${g.level}</b></div>
+      <div class="stat"><span>Words</span><b>${g.words.length}</b></div>
+      <div class="stat"><span>Best word</span><b>${g.best ? esc(g.best.word) + ` <small>${fmt(g.best.points)}</small>` : '—'}</b></div>
+      <div class="stat"><span>Longest</span><b>${esc(g.longest || '—')}</b></div>
+      <div class="stat"><span>Bonus words</span><b>${g.bonusFound}</b></div>
+      ${missed ? `<div class="stat"><span>Bandit spotted</span><b>${esc(missed.word)} <small>${fmt(missed.points)}</small></b></div>` : ''}
+    </div>
+    <div class="btns">
+      <button class="btn primary" data-action="new-${g.mode}">Play again</button>
+      <button class="btn ghost" data-action="menu">Menu</button>
+    </div>`, { closable: false });
+}
+
+function openHowTo() {
+  openOverlay(`
+    <h2>How to play</h2>
+    <p>Link touching letters on the honeycomb to spell words of <b>3+ letters</b>. Tap tiles one by one or drag across them, or just type on a keyboard. Tap the last tile again (or press <b>Enter</b>) to submit.</p>
+    <h3>Longer words, shinier tiles</h3>
+    <ul>
+      <li><span class="tilechip mint">A</span><b>Mint</b> (5 letters): drops in from the top, ×1.25 word</li>
+      <li><span class="tilechip amber">A</span><b>Amber</b> (6 letters): appears on the board, ×1.5 word</li>
+      <li><span class="tilechip cobalt">A</span><b>Cobalt</b> (7 letters): ×2 word</li>
+      <li><span class="tilechip prism">A</span><b>Prism</b> (8+ letters): ×3 word</li>
+    </ul>
+    <p>Gem bonuses stack. Gems also take several burns before an ember gets through them.</p>
+    <h3><span class="tilechip fire">A</span>Embers</h3>
+    <p>Embers burn through the tile beneath them and sink. Short words make more of them. If one reaches the bottom row:</p>
+    <ul>
+      <li><b>Classic:</b> use it in your very next word, or it's game over.</li>
+      <li><b>Action:</b> embers burn on a clock, and you have 10 seconds once one hits the floor.</li>
+    </ul>
+    <h3>Bandit &amp; bonuses</h3>
+    <ul>
+      <li>Click <b>Bandit</b> the raccoon to rummage up a whole new set of letters. Careful: embers rush in.</li>
+      <li>Spell the <b>Bonus word</b> for escalating points (300, 600, 900…) and a gem.</li>
+      <li>Some words belong to themed <b>Stashes</b>. Find one to unlock the stash, then collect them all across games for +2,000.</li>
+    </ul>
+    <p class="small">Keys: letters type · Enter submit · Backspace undo · Esc clear / pause. Everything saves automatically on this device.</p>
+    <div class="btns"><button class="btn primary" data-action="close">Got it</button></div>`);
+}
+
+function openStats() {
+  const s = stats;
+  const avg = s.words ? (s.letters / s.words).toFixed(2) : '0';
+  openOverlay(`
+    <h2>Stats</h2>
+    <p class="small">Saved on this device${s.firstPlayed ? ` since ${s.firstPlayed}` : ''}.</p>
+    <h3>Classic</h3>
+    <div class="stat-grid">
+      <div class="stat"><span>Games</span><b>${s.classic.played}</b></div>
+      <div class="stat"><span>Best score</span><b>${fmt(s.classic.best)}</b></div>
+      <div class="stat"><span>Best level</span><b>${s.classic.bestLevel}</b></div>
+    </div>
+    <h3>Action</h3>
+    <div class="stat-grid">
+      <div class="stat"><span>Games</span><b>${s.action.played}</b></div>
+      <div class="stat"><span>Best score</span><b>${fmt(s.action.best)}</b></div>
+      <div class="stat"><span>Best level</span><b>${s.action.bestLevel}</b></div>
+    </div>
+    <h3>Words</h3>
+    <div class="stat-grid">
+      <div class="stat"><span>Words made</span><b>${fmt(s.words)}</b></div>
+      <div class="stat"><span>Avg length</span><b>${avg}</b></div>
+      <div class="stat"><span>Longest</span><b>${esc(s.longest || '—')}</b></div>
+      <div class="stat"><span>Best word</span><b>${s.bestWord ? esc(s.bestWord.word) + ` <small>${fmt(s.bestWord.points)}</small>` : '—'}</b></div>
+      <div class="stat"><span>Bonus words</span><b>${s.bonusWords}</b></div>
+      <div class="stat"><span>Embers doused</span><b>${s.embersCleared}</b></div>
+      <div class="stat"><span>Gems used</span><b>${Object.values(s.gems).reduce((a, b) => a + b, 0)}</b></div>
+      <div class="stat"><span>Stashes done</span><b>${s.stashesDone} / ${hoards.length}</b></div>
+      <div class="stat"><span>Rummages</span><b>${s.scrambles}</b></div>
+    </div>
+    <div class="btns"><button class="btn ghost" data-action="reset-stats">Reset stats</button><button class="btn primary" data-action="close">Done</button></div>`);
+}
+
+function openStashes(focus) {
+  if (!hoards.length) return;
+  if (focus) {
+    const h = hoards.find((x) => x.id === focus);
+    const got = new Set(hoardProgress[h.id] || []);
+    openOverlay(`
+      <h2>${h.icon} ${esc(h.name)}</h2>
+      <p>${got.size} of ${h.words.length} found. Complete it in any game for +2,000.</p>
+      <div class="stash-words">${h.words.map((w) => `<span class="${got.has(w) ? 'got' : ''}">${esc(w)}</span>`).join('')}</div>
+      <div class="btns"><button class="btn ghost" data-action="stashes">All stashes</button><button class="btn primary" data-action="close">Done</button></div>`);
+    return;
+  }
+  const cards = hoards.map((h) => {
+    const n = (hoardProgress[h.id] || []).length;
+    const locked = n === 0;
+    const done = n === h.words.length;
+    return `<button class="stash${locked ? ' locked' : ''}${done ? ' done' : ''}" ${locked ? 'disabled' : `data-action="stash" data-id="${h.id}"`}>
+      <span class="icon">${locked ? '🔒' : h.icon}</span>
+      <b>${locked ? '???' : esc(h.name)}</b>
+      <span class="small">${locked ? 'Find a word to unlock' : `${n} / ${h.words.length}`}</span>
+      <div class="bar"><div style="width:${(n / h.words.length) * 100}%"></div></div>
+    </button>`;
+  }).join('');
+  openOverlay(`
+    <h2>Stashes</h2>
+    <p>Bandit collects themed words. Spell any word from a stash to unlock it and see the whole list.</p>
+    <div class="stash-grid">${cards}</div>
+    <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`);
+}
+
+// ---------- buttons ----------
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  sfx.ensure();
+  const a = btn.dataset.action;
+  switch (a) {
+    case 'new-classic': startGame('classic', false); break;
+    case 'new-action': startGame('action', false); break;
+    case 'continue-classic': startGame('classic', true); break;
+    case 'continue-action': startGame('action', true); break;
+    case 'howto': openHowTo(); break;
+    case 'stats': openStats(); break;
+    case 'stashes': openStashes(); break;
+    case 'stash': openStashes(btn.dataset.id); break;
+    case 'close': closeOverlay(); break;
+    case 'pause': if (game && !game.over) openPause(); break;
+    case 'submit': submit(); break;
+    case 'clear': clearSelection(); break;
+    case 'scramble': scramble(); break;
+    case 'menu': save(); closeOverlay(); show('menu'); break;
+    case 'restart': if (confirm('Abandon this game and start over?')) startGame(game.mode, false); break;
+    case 'reset-stats':
+      if (confirm('Reset all stats? Stash progress is kept.')) { Object.assign(stats, freshStats()); save(); openStats(); }
+      break;
+    case 'sound':
+      settings.sound = !settings.sound;
+      sfx.enabled = settings.sound;
+      document.body.classList.toggle('muted', !settings.sound);
+      store.set('settings', settings);
+      break;
+  }
+});
+
+refreshMenu();
+
+// Handy for debugging from the console.
+Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit }) });
