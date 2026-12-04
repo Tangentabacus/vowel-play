@@ -61,6 +61,8 @@ export class Sfx {
   spark() { for (let i = 0; i < 5; i++) this.noise({ at: i * 0.045 + Math.random() * 0.02, dur: 0.05, vol: 0.28, freq: 3000 + Math.random() * 3000, q: 2 }); this.tone(120, { dur: 0.35, type: 'square', vol: 0.05 }); }
   // a spark shorts out a tile
   fry() { this.tone(180, { dur: 0.14, type: 'sawtooth', vol: 0.08, slide: 0.4 }); this.noise({ dur: 0.12, vol: 0.2, freq: 4200, q: 1.2 }); }
+  // a tile blows out under a spark
+  shatter() { this.noise({ dur: 0.25, vol: 0.32, freq: 2600, q: 0.7 }); this.tone(1700, { dur: 0.12, type: 'triangle', vol: 0.08, slide: 0.5 }); this.tone(90, { dur: 0.2, type: 'sine', vol: 0.25, slide: 0.5 }); }
   // the big one: robot gets zapped
   zap() { this.tone(70, { dur: 0.8, type: 'sawtooth', vol: 0.16, slide: 1.6 }); for (let i = 0; i < 10; i++) this.noise({ at: i * 0.06, dur: 0.07, vol: 0.4, freq: 2000 + Math.random() * 5000, q: 1.5 }); this.tone(1400, { at: 0.05, dur: 0.6, type: 'square', vol: 0.05, slide: 0.15 }); }
   scramble() { for (let i = 0; i < 6; i++) this.noise({ at: i * 0.05, dur: 0.08, vol: 0.18, freq: 1200 + i * 300, q: 3 }); }

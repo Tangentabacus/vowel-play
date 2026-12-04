@@ -234,7 +234,8 @@ export class Game {
     if (upgrade) this.upgradeRandom(upgrade);
 
     result.levelUp = this.addProgress(points);
-    if (this.mode === 'classic') this.endTurn();
+    // The UI can ask to run the surge a beat later so the word clears first.
+    if (this.mode === 'classic') { if (this.deferEndTurn) this.pendingEndTurn = true; else this.endTurn(); }
     this.emit('word', result);
     return result;
   }
@@ -302,12 +303,13 @@ export class Game {
   surge() {
     const sparks = this.sparks().filter((p) => !p.t.fresh).sort((a, b) => b.r - a.r);
     const fried = [];
+    const hits = []; // { victim, spark, c, r, kill } for the UI to animate
     for (const { t } of sparks) {
       const p = this.find(t.id);
       if (!p || p.r === ROWS - 1) continue;
       const below = this.cols[p.c][p.r + 1];
       if (below.kind === 'spark') continue;
-      if (below.hp > 1) { below.hp--; below.jolt = true; continue; }
+      if (below.hp > 1) { below.hp--; below.jolt = true; hits.push({ victim: below.id, spark: t.id, c: p.c, r: p.r + 1, kill: false }); continue; }
       const col = this.cols[p.c];
       col.splice(p.r + 1, 1);
       const nt = this.newTile();
@@ -315,9 +317,10 @@ export class Game {
       col.unshift(nt);
       if (this.selection.includes(below.id)) this.selection = this.selection.slice(0, this.selection.indexOf(below.id));
       fried.push(below.id);
+      hits.push({ victim: below.id, spark: t.id, c: p.c, r: p.r + 1, kill: true });
     }
     for (const p of this.sparks()) p.t.fresh = false;
-    if (fried.length) this.emit('fry', fried);
+    if (hits.length) this.emit('fry', hits);
     return fried;
   }
 

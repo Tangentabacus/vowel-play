@@ -52,6 +52,9 @@ const tileEls = new Map();
 let S = 34;
 let game = null;
 let friedIds = new Set();
+let pendingFry = []; // surge hits waiting for the next render to animate
+let busy = false;     // true while the end-of-turn surge plays (Classic)
+const FRY_HOLD = 430; // ms the spark waits before dropping into the gap
 let drag = null;
 let lastKey = '';
 let paused = false;
@@ -141,6 +144,9 @@ function render() {
   if (!game) return;
   const seen = new Set();
   const sel = new Set(game.selection);
+  const hits = pendingFry; pendingFry = [];
+  const holdCols = new Map(); // column -> lowest blown-out row
+  for (const h of hits) if (h.kill) { friedIds.add(h.victim); holdCols.set(h.c, Math.max(holdCols.get(h.c) ?? -1, h.r)); }
   for (const { t, c, r } of game.tiles()) {
     seen.add(t.id);
     let el = tileEls.get(t.id);
@@ -157,6 +163,11 @@ function render() {
       el.style.transitionDuration = t.enter ? `${0.24 + Math.min(t.enter, 8) * 0.025}s` : '';
     }
     delete t.enter;
+    if (holdCols.has(c) && r <= holdCols.get(c)) {
+      el.style.transitionDelay = FRY_HOLD + 'ms';
+      clearTimeout(el._holdT);
+      el._holdT = setTimeout(() => { el.style.transitionDelay = ''; }, FRY_HOLD + 450);
+    }
     if (t.jolt) { delete t.jolt; addFx(el, 'jolt', 520); }
     if (t.flash) { delete t.flash; addFx(el, 'flash', 750); }
     el.style.transform = `translate(${x}px, ${y}px)`;
@@ -165,10 +176,12 @@ function render() {
   for (const [id, el] of tileEls) {
     if (seen.has(id)) continue;
     tileEls.delete(id);
-    el.className = el.className.replace(/\bsel\b/, '') + (friedIds.has(id) ? ' fried' : ' gone');
-    setTimeout(() => el.remove(), 520);
+    const fried = friedIds.has(id);
+    el.className = el.className.replace(/\bsel\b/, '') + (fried ? ' fried' : ' gone');
+    setTimeout(() => el.remove(), fried ? 760 : 520);
   }
   friedIds.clear();
+  for (const h of hits) surgeFx(h);
   drawPath();
   updateWord();
   updateDanger();
@@ -458,7 +471,7 @@ async function introScript(ids) {
   bot.glance(tileScreenPoint(game.find(sp.id)), 4000);
   say(undefined, 'Uh oh, a spark! Each turn it shorts out the tile below it and sinks.');
   for (let i = 0; i < 3; i++) {
-    await introWait(550);
+    await introWait(950);
     game.surge();
     render();
     bot.glance(tileScreenPoint(game.find(sp.id)), 1200);
@@ -522,7 +535,7 @@ async function runIntro() {
   for (const el of tileEls.values()) el.remove();
   tileEls.clear();
   const ids = introBoard();
-  game.listener = (type, data) => { if (type === 'fry') { data.forEach((id) => friedIds.add(id)); sfx.fry(); } };
+  game.listener = (type, data) => { if (type === 'fry') { pendingFry.push(...data); sfx.fry(); } };
   bot.setHype(35); bot.poke();
   $('#modeLabel').textContent = 'Intro';
   const pill = document.createElement('div');
@@ -566,7 +579,7 @@ async function runIntro() {
   return skipped;
 }
 
-function canPlay() { return !intro && game && !game.over && $('#overlay').hidden && $('#game').classList.contains('active'); }
+function canPlay() { return !intro && !busy && game && !game.over && $('#overlay').hidden && $('#game').classList.contains('active'); }
 
 function submit() {
   if (!canPlay()) return;
@@ -618,7 +631,17 @@ function submit() {
   lastKey = '';
   render();
   updateHUD();
-  if (!game.over) save();
+  if (game.pendingEndTurn) {
+    busy = true;
+    setTimeout(() => {
+      game.pendingEndTurn = false;
+      game.endTurn();
+      busy = false;
+      render();
+      updateHUD();
+      if (!game.over) save();
+    }, 320);
+  } else if (!game.over) save();
 }
 
 function clearSelection() {
@@ -645,7 +668,7 @@ function scramble() {
 function onGameEvent(type, data) {
   switch (type) {
     case 'fry':
-      data.forEach((id) => friedIds.add(id));
+      pendingFry.push(...data);
       sfx.fry();
       mood('flinch', 600);
       break;
@@ -684,13 +707,37 @@ function onGameEvent(type, data) {
   }
 }
 
+// One spark hitting the tile below it: arc, crackle, then (if the tile dies) a blowout.
+function surgeFx(h) {
+  const [ax, ay] = screenCenter(h.c, h.r - 1);
+  const [bx, by] = screenCenter(h.c, h.r);
+  const from = { x: ax, y: ay + S * 0.35 }, to = { x: bx, y: by };
+  lightning(from, to, 0, true);
+  lightning(from, to, 110, true);
+  lightning(from, to, 220, true);
+  const sp = tileEls.get(h.spark);
+  if (sp) addFx(sp, 'discharge', FRY_HOLD);
+  if (!h.kill) { setTimeout(() => sparks(bx, by, '#4fd8ff', 6), 120); return; }
+  setTimeout(() => {
+    sparks(bx, by, '#ffe45c', 12);
+    sparks(bx, by, '#4fd8ff', 10);
+    const ring = document.createElement('div');
+    ring.className = 'shock';
+    ring.style.cssText = `left:${bx}px;top:${by}px;width:${S * 2}px;height:${S * 2}px`;
+    $('#fx').append(ring);
+    setTimeout(() => ring.remove(), 600);
+    board.classList.remove('jolted'); void board.offsetWidth; board.classList.add('jolted');
+    sfx.shatter();
+  }, 300);
+}
+
 // A jagged lightning bolt between two screen points (drawn on the fx layer).
-function lightning(a, b, delay = 0) {
+function lightning(a, b, delay = 0, small = false) {
   if (!a || !b) return;
   setTimeout(() => {
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'bolt');
+    svg.setAttribute('class', small ? 'bolt mini' : 'bolt');
     svg.setAttribute('width', innerWidth); svg.setAttribute('height', innerHeight);
     const pts = [];
     const steps = 9, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
@@ -1050,3 +1097,4 @@ refreshMenu();
 
 // Handy for debugging from the console.
 Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot }) });
+
