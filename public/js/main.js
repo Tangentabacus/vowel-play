@@ -205,7 +205,7 @@ function updateHUD() {
   $('#bonusInfo').textContent = game.bonusFound ? `Found ${game.bonusFound} · next worth ${fmt(300 * (game.bonusFound + 1))}` : 'Spell it for big points';
   $('#bestWord').innerHTML = game.best ? `${esc(game.best.word)}<small>${fmt(game.best.points)}</small>` : '—';
   $('#recent').innerHTML = game.words.slice(-7).reverse().map((w) => `<li><span>${esc(w.word)}</span><span>${fmt(w.points)}</span></li>`).join('');
-  $('#modeLabel').textContent = game.mode === 'classic' ? 'Classic' : 'Action';
+  $('#modeLabel').textContent = intro ? 'Intro' : game.mode === 'classic' ? 'Classic' : 'Action';
   document.documentElement.style.setProperty('--hue', HUES[(game.level - 1) % HUES.length]);
 }
 
@@ -312,6 +312,7 @@ function screenCenter(c, r) {
 async function startGame(mode, resume) {
   await ready;
   if (!dict.list) return;
+  if (!resume && !settings.introSeen) await runIntro();
   for (const el of tileEls.values()) el.remove();
   tileEls.clear();
   game = new Game(mode, dict, hoards, hoardProgress);
@@ -325,7 +326,8 @@ async function startGame(mode, resume) {
   streak = 0; shortStreak = 0;
   bot.poke();
   bot.react('wave', 1500);
-  say('start', saved ? 'Welcome back! Right where you left it.' : undefined);
+  if (!saved && Date.now() - (window.__introEnd || 0) < 2500) { /* keep the skip line up */ }
+  else say('start', saved ? 'Welcome back! Right where you left it.' : undefined);
   updateHUD();
   requestAnimationFrame(layout);
   paused = false;
@@ -334,13 +336,237 @@ async function startGame(mode, resume) {
 }
 
 function save() {
+  if (intro) return;
   if (game && !game.over) store.set('save.' + game.mode, game.toJSON());
   store.set('stats', stats);
   store.set('hoards', hoardProgress);
   lastSave = performance.now();
 }
 
-function canPlay() { return game && !game.over && $('#overlay').hidden && $('#game').classList.contains('active'); }
+// ---------- first-play intro: a short scripted demo, tap anywhere to skip ----------
+// Board cells used by the script (col, row). Word 1 sits in the top rows and word 2 in
+// the bottom-left, so removing word 1 never moves word 2. The spark sinks down column 5
+// and lands between Z and P, so the last word is Z-A-P.
+const INTRO_WORDS = {
+  word:   { text: 'word',   cells: [[1, 0], [2, 0], [3, 0], [3, 1]] },
+  planet: { text: 'planet', cells: [[0, 5], [0, 6], [1, 6], [2, 6], [3, 6], [3, 7]] },
+};
+let intro = null;
+const SKIPPED = Symbol('skipped');
+
+function introWait(ms) {
+  return new Promise((resolve, reject) => {
+    if (intro.skipped) return reject(SKIPPED);
+    const t = setTimeout(() => { intro.waiters.delete(done); intro.skipped ? reject(SKIPPED) : resolve(); }, ms);
+    const done = () => { clearTimeout(t); reject(SKIPPED); };
+    intro.waiters.add(done);
+  });
+}
+
+function finger() {
+  let f = $('#fx .tut-finger');
+  if (!f) { f = document.createElement('div'); f.className = 'tut-finger'; $('#fx').append(f); }
+  return f;
+}
+async function moveFinger(pt, ms = 300) {
+  const f = finger();
+  f.style.transitionDuration = ms + 'ms';
+  f.style.transform = `translate(${pt.x}px, ${pt.y}px)`;
+  f.classList.add('show');
+  await introWait(ms);
+}
+async function tapFinger() {
+  const f = finger();
+  f.classList.remove('tap'); void f.offsetWidth; f.classList.add('tap');
+  await introWait(90);
+}
+
+// Trace a word on the board with the pointer, like a player would.
+async function traceWord(ids, step = 300, beforeSend) {
+  game.selection = [];
+  for (const id of ids) {
+    const p = game.find(id);
+    await moveFinger(tileScreenPoint(p), step);
+    await tapFinger();
+    game.selection.push(id);
+    sfx.select(game.selection.length);
+    render();
+  }
+  if (beforeSend) beforeSend();
+  await introWait(beforeSend ? 800 : 300);
+  const last = game.find(ids[ids.length - 1]);
+  await moveFinger(tileScreenPoint(last), 120);
+  await tapFinger();
+  const tiles = game.selectedTiles();
+  const spots = tiles.map((q) => ({ xy: screenCenter(q.c, q.r), kind: q.t.kind }));
+  const res = game.submit();
+  sfx.word(res.word.length);
+  for (const sp of spots) sparks(sp.xy[0], sp.xy[1], KIND_COLOR[sp.kind], 7);
+  const wb = $('#wordBar').getBoundingClientRect();
+  floatText('+' + fmt(res.points), wb.left + wb.width / 2, wb.top + wb.height / 2);
+  render();
+  updateHUD();
+  return res;
+}
+
+function introBoard() {
+  game = new Game('classic', dict, hoards, {}); // throwaway stash progress: the intro never counts
+  game.start();
+  const put = (c, r, ch) => { game.cols[c][r].ch = ch; };
+  for (const w of Object.values(INTRO_WORDS)) w.cells.forEach(([c, r], i) => put(c, r, w.text[i]));
+  put(4, 7, 'z'); put(6, 7, 'p');
+  const ids = (w) => w.cells.map(([c, r]) => game.cols[c][r].id);
+  return { word: ids(INTRO_WORDS.word), planet: ids(INTRO_WORDS.planet), z: game.cols[4][7].id, p: game.cols[6][7].id };
+}
+
+function glow(el, on = true) { if (el) el.classList.toggle('tut-glow', on); }
+
+async function introScript(ids) {
+  say(undefined, "Hi, I'm Sprocket! Here's the quick version.");
+  bot.react('wave', 1600);
+  await introWait(1500);
+
+  // 1. spelling
+  say(undefined, 'Link touching letters to spell a word…');
+  await introWait(500);
+  await traceWord(ids.word, 260, () => say(undefined, '…then tap the last letter again to send it.'));
+  bot.react('happy', 1200);
+  await introWait(900);
+
+  // 2. gems
+  say(undefined, 'Longer words earn gem tiles. Gems multiply your score!');
+  await traceWord(ids.planet, 190);
+  // keep the new gem out of the spark's path in column 5
+  let gem = [...game.tiles()].find((q) => q.t.kind !== 'normal' && q.t.kind !== 'spark');
+  if (gem && gem.c === 5) {
+    const kind = gem.t.kind; gem.t.kind = 'normal'; gem.t.hp = 1;
+    const alt = [...game.tiles()].find((q) => q.c <= 3 && q.t.kind === 'normal');
+    alt.t.kind = kind; alt.t.hp = GEMS[kind].hp; alt.t.flash = true; gem = alt;
+  }
+  render();
+  if (gem) { const el = tileEls.get(gem.t.id); glow(el); bot.glance(tileScreenPoint(gem), 2200); sfx.gem(); }
+  bot.react('impressed', 1600);
+  await introWait(1700);
+  if (gem) glow(tileEls.get(gem.t.id), false);
+
+  // 3. sparks
+  const sp = game.cols[5][4];
+  sp.kind = 'spark'; sp.ch = 'a'; sp.fresh = false; sp.flash = true;
+  render();
+  sfx.spark();
+  bot.react('alarm', 900);
+  bot.glance(tileScreenPoint(game.find(sp.id)), 4000);
+  say(undefined, 'Uh oh, a spark! Each turn it shorts out the tile below it and sinks.');
+  for (let i = 0; i < 3; i++) {
+    await introWait(550);
+    game.surge();
+    render();
+    bot.glance(tileScreenPoint(game.find(sp.id)), 1200);
+  }
+  sp.warned = true;
+  render();
+  say(undefined, "If one reaches the bottom and you don't use it… it zaps me!");
+  await introWait(2000);
+
+  // 4. ground it
+  say(undefined, 'Use the spark in a word to ground it.');
+  await traceWord([ids.z, sp.id, ids.p], 240);
+  bot.react('happy', 1400);
+  say(undefined, 'Phew. Grounded!');
+  await introWait(1000);
+
+  // 5. reshuffle
+  const mascot = $('.game-mascot');
+  glow(mascot);
+  await moveFinger((() => { const r = mascot.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.55 }; })(), 450);
+  bot.react('wave', 1600);
+  say(undefined, 'Stuck? Tap me to reshuffle the letters. Sparks rush in, though!');
+  await introWait(2000);
+  glow(mascot, false);
+
+  say(undefined, "That's it! Go long, and keep the sparks off the floor.");
+  bot.react('happy', 1400);
+  finger().classList.remove('show');
+  await introWait(1300);
+}
+
+// Drop the demo board out of view before the real game falls in.
+async function clearIntroBoard() {
+  const h = board.getBoundingClientRect().height;
+  for (const [id, el] of tileEls) {
+    const p = game.find(+id);
+    el.classList.add('drop');
+    el.style.transitionDelay = `${(p ? p.c * 35 + (7 - p.r) * 12 : 0)}ms`;
+    el.style.transform += ` translateY(${h + 80}px)`;
+  }
+  pathLine.setAttribute('points', '');
+  await new Promise((r) => setTimeout(r, 700));
+  for (const el of tileEls.values()) el.remove();
+  tileEls.clear();
+}
+
+function onIntroSkip(e) {
+  if (!intro || intro.skipped) return;
+  if (e.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  intro.skipped = true;
+  for (const w of intro.waiters) w();
+  intro.waiters.clear();
+}
+
+async function runIntro() {
+  intro = { skipped: false, waiters: new Set() };
+  closeOverlay();
+  show('game');
+  for (const el of tileEls.values()) el.remove();
+  tileEls.clear();
+  const ids = introBoard();
+  game.listener = (type, data) => { if (type === 'fry') { data.forEach((id) => friedIds.add(id)); sfx.fry(); } };
+  bot.setHype(35); bot.poke();
+  $('#modeLabel').textContent = 'Intro';
+  const pill = document.createElement('div');
+  pill.className = 'tut-pill';
+  pill.textContent = 'Intro · tap anywhere to skip';
+  document.body.append(pill);
+  document.body.classList.add('intro');
+  updateHUD();
+  $('#modeLabel').textContent = 'Intro';
+  requestAnimationFrame(layout);
+  ['pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, onIntroSkip, { capture: true }));
+  try {
+    await introWait(600);
+    await introScript(ids);
+  } catch (err) {
+    if (err !== SKIPPED) console.error(err);
+  }
+  ['pointerdown', 'keydown'].forEach((t) => window.removeEventListener(t, onIntroSkip, { capture: true }));
+  const skipped = intro.skipped;
+  intro = null; // stays null from here: the outro must not be cancellable
+  pill.classList.add('out');
+  finger().classList.remove('show');
+  $$('.tut-glow').forEach((el) => el.classList.remove('tut-glow'));
+  if (skipped) {
+    game.selection = [];
+    render();
+    say(undefined, 'Oh, not your first time? Let me skip ahead!');
+    bot.react('wave', 1500);
+    sfx.levelUp();
+    await new Promise((r) => setTimeout(r, 650));
+  }
+  intro = { skipped: false, waiters: new Set(), outro: true }; // block input + saving during the drop
+  await clearIntroBoard();
+  intro = null;
+  setTimeout(() => pill.remove(), 400);
+  document.body.classList.remove('intro');
+  settings.introSeen = true;
+  store.set('settings', settings);
+  window.__introEnd = skipped ? Date.now() : 0;
+  game = null;
+  return skipped;
+}
+
+function canPlay() { return !intro && game && !game.over && $('#overlay').hidden && $('#game').classList.contains('active'); }
 
 function submit() {
   if (!canPlay()) return;
@@ -711,7 +937,7 @@ function openHowTo() {
       <li>Some words belong to themed <b>Stashes</b>. Find one to unlock the stash, then collect them all across games for +2,000.</li>
     </ul>
     <p class="small">Keys: letters type · Enter submit · Backspace undo · Esc clear / pause. Everything saves automatically on this device.</p>
-    <div class="btns"><button class="btn primary" data-action="close">Got it</button></div>`);
+    <div class="btns"><button class="btn ghost" data-action="replay-intro">Replay intro</button><button class="btn primary" data-action="close">Got it</button></div>`);
 }
 
 function openStats() {
@@ -789,6 +1015,15 @@ document.addEventListener('click', (e) => {
     case 'continue-classic': startGame('classic', true); break;
     case 'continue-action': startGame('action', true); break;
     case 'howto': openHowTo(); break;
+    case 'replay-intro': {
+      // Replay the demo, then come back to whatever was going on.
+      const mode = game && !game.over ? game.mode : null;
+      if (mode) save();
+      closeOverlay();
+      settings.introSeen = false;
+      runIntro().then(() => (mode ? startGame(mode, true) : show('menu')));
+      break;
+    }
     case 'stats': openStats(); break;
     case 'stashes': openStashes(); break;
     case 'stash': openStashes(btn.dataset.id); break;

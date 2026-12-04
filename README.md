@@ -18,6 +18,7 @@ No install, no account. Open the page and play. Saves, stats and stash progress 
 - Sprocket the robot: watches the board, reacts to how well you play (chest LEDs are its hype meter), gets bored and dozes off if you leave it hanging, and panics when a spark reaches the bottom. Tap it to reshuffle the board (sparks rush in)
 - Big, high-contrast tiles: every letter is at least 4.5:1 against its tile, and special tiles carry a shape marker (● ▲ ◆ ★ ⚡) so colour is never the only cue
 - Works on iPhone (portrait and landscape; add to Home Screen for full-screen play), Android and desktop
+- A ~20-second scripted intro on first play (tap anywhere to skip; replay it from How to play)
 - Tap, drag, or type
 
 ## The dictionary

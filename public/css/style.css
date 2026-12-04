@@ -574,3 +574,30 @@ body.zap-flash #fx { animation: zapFlash .5s; }
 .robot[data-anim="zap"] { animation: zapBody .12s steps(2) infinite; }
 .robot[data-anim="zap"] .rb-float { animation: rbShake .18s infinite; }
 @keyframes zapBody { 0% { filter: brightness(1.9) saturate(.4); } 100% { filter: brightness(.9); } }
+
+/* ---------- first-play intro ---------- */
+.tut-pill {
+  position: fixed; bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px)); left: 50%; translate: -50% 0; z-index: 70; white-space: nowrap;
+  box-shadow: 0 10px 30px -8px rgba(0,0,0,.7); color: var(--text);
+  background: hsl(var(--hue) 30% 18% / .92); border: 1px solid var(--line); color: var(--muted);
+  font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 99px; pointer-events: none;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: toastIn .4s cubic-bezier(.3, 1.4, .5, 1);
+}
+.tut-pill.out { animation: toastOut .35s forwards; }
+.tut-finger {
+  position: fixed; left: 0; top: 0; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; z-index: 45;
+  background: radial-gradient(circle, rgb(255 255 255 / .95) 0 30%, rgb(255 255 255 / .35) 31% 60%, transparent 61%);
+  box-shadow: 0 0 18px rgb(255 255 255 / .5); opacity: 0; pointer-events: none;
+  transition: transform .3s cubic-bezier(.4, 0, .2, 1), opacity .3s;
+}
+.tut-finger.show { opacity: 1; }
+.tut-finger::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid #fff; opacity: 0; }
+.tut-finger.tap::after { animation: tapRing .45s ease-out; }
+@keyframes tapRing { from { transform: scale(.5); opacity: .9; } to { transform: scale(1.7); opacity: 0; } }
+.tut-glow { position: relative; }
+.tile.tut-glow .hex { animation: tutGlow .8s ease-in-out infinite alternate; }
+.game-mascot.tut-glow { animation: tutGlowBox .8s ease-in-out infinite alternate; border-radius: 50%; }
+@keyframes tutGlow { to { filter: brightness(1.25) drop-shadow(0 0 0 #fff); transform: scale(1.1); } }
+@keyframes tutGlowBox { from { box-shadow: 0 0 0 0 rgb(255 228 92 / .0); } to { box-shadow: 0 0 0 8px rgb(255 228 92 / .35); } }
+.tile.drop { transition: transform .55s cubic-bezier(.55, 0, .9, .45), opacity .55s ease-in !important; opacity: 0; }
+body.intro .controls { opacity: .12; pointer-events: none; transition: opacity .3s; }
