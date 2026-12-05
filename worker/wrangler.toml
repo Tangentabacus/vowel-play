@@ -11,7 +11,7 @@ ALLOWED_ORIGINS = "https://tangentabacus.github.io"
 [[d1_databases]]
 binding = "DB"
 database_name = "vowel-play-stats"
-database_id = "REPLACE_WITH_DATABASE_ID"
+database_id = "876e530a-30c7-4fe3-b870-0be7b32ae618"
 
 # Once a day: drop rows the repo already has a copy of (older than 120 days).
 [triggers]

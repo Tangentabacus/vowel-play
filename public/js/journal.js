@@ -12,7 +12,7 @@ import { store } from './store.js';
 
 export const GAME_VERSION = 'v1.8';
 // Where play data goes (the Cloudflare Worker in worker/). Empty: keep it waiting on the device.
-const COLLECTOR = '';
+const COLLECTOR = 'https://vowel-play-stats.tangentabacus.workers.dev/e';
 // Local copies of the game don't send, so testing doesn't pollute the stats; add
 // ?telemetry=<collector url> to the address to send somewhere for a test.
 const IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
