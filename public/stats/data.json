@@ -1,21 +1,21 @@
 {
  "through": "2026-12-05",
- "players": 6,
- "newThisWeek": 6,
+ "players": 7,
+ "newThisWeek": 7,
  "active": {
-  "day": 0,
-  "week": 6,
-  "month": 6
+  "day": 3,
+  "week": 7,
+  "month": 7
  },
- "sessions": 42,
- "hours": 2.8,
+ "sessions": 46,
+ "hours": 3.2,
  "medSessionMin": 0.5,
- "medPlayMinPerPlayer": 28.6,
- "medSessionsPerPlayer": 4,
+ "medPlayMinPerPlayer": 34.8,
+ "medSessionsPerPlayer": 3,
  "returned": {
   "day": {
    "pool": 6,
-   "n": 0
+   "n": 2
   },
   "week": {
    "pool": 0,
@@ -174,14 +174,14 @@
   },
   {
    "day": "2026-12-05",
-   "active": 0,
-   "fresh": 0
+   "active": 3,
+   "fresh": 1
   }
  ],
  "funnel": [
   [
    "opened the game",
-   6
+   7
   ],
   [
    "started a game",
@@ -213,7 +213,7 @@
   ],
   [
    "came back another day",
-   0
+   2
   ],
   [
    "played on 5+ days",
@@ -223,11 +223,11 @@
  "modes": [
   {
    "mode": "classic",
-   "games": 9,
+   "games": 10,
    "players": 5,
-   "medLevel": 4.5,
-   "medMin": 9.6,
-   "medWords": 58.5,
+   "medLevel": 4,
+   "medMin": 6,
+   "medWords": 34,
    "zapped": 0
   },
   {
@@ -243,6 +243,7 @@
  "levelReached": {
   "1": 2,
   "2": 1,
+  "4": 1,
   "8": 1,
   "9": 1
  },
@@ -250,22 +251,22 @@
   "2": 1
  },
  "ends": {
-  "left for a new game": 4,
+  "left for a new game": 5,
   "still going or left mid-game": 5,
   "zapped by a spark": 1
  },
  "pace": [
   {
    "level": 2,
-   "games": 8,
+   "games": 9,
    "min": 2.3,
    "words": 10
   },
   {
    "level": 3,
-   "games": 5,
-   "min": 4.1,
-   "words": 19
+   "games": 6,
+   "min": 5.5,
+   "words": 21
   },
   {
    "level": 4,
@@ -281,9 +282,9 @@
   },
   {
    "level": 6,
-   "games": 3,
-   "min": 13.6,
-   "words": 73
+   "games": 4,
+   "min": 23.7,
+   "words": 74.5
   },
   {
    "level": 8,
@@ -293,40 +294,40 @@
   }
  ],
  "words": {
-  "total": 485,
-  "avgLen": 3.64,
-  "invalidPer100": 10.1,
+  "total": 567,
+  "avgLen": 3.63,
+  "invalidPer100": 9.5,
   "wpm": 4.5,
   "lens": {
-   "3": 240,
-   "4": 196,
-   "5": 38,
-   "6": 7,
+   "3": 281,
+   "4": 229,
+   "5": 45,
+   "6": 8,
    "7": 3,
    "8": 1
   },
   "inputs": {
-   "tap": 291,
-   "drag": 169,
+   "tap": 335,
+   "drag": 207,
    "type": 25
   }
  },
  "sparks": {
-  "drops": 167,
-  "grounded": 164,
-  "groundedShare": 98.2,
-  "perGame": 14.5,
-  "groundedPerGame": 14
+  "drops": 194,
+  "grounded": 191,
+  "groundedShare": 98.5,
+  "perGame": 9,
+  "groundedPerGame": 8
  },
  "gems": {
   "made": {
-   "amber": 7,
+   "amber": 8,
    "cobalt": 3,
    "prism": 1
   },
   "used": {
-   "mint": 34,
-   "amber": 6,
+   "mint": 41,
+   "amber": 7,
    "cobalt": 3,
    "prism": 1
   }
@@ -337,10 +338,10 @@
   "stashPerGame": 3
  },
  "combo": {
-  "gamesWithOverdrive": 37.5,
+  "gamesWithOverdrive": 44.4,
   "overdrivesPerGame": 0,
-  "medBestChain": 5,
-  "hintedGames": 50
+  "medBestChain": 6,
+  "hintedGames": 44.4
  },
  "intro": {
   "shown": 4,
@@ -349,51 +350,53 @@
   "skipSec": null,
   "watchedThenWord": 100,
   "skippedThenWord": null,
-  "watchedBack": 0,
+  "watchedBack": 25,
   "skippedBack": null
  },
  "ui": {
-  "stats": 9.5,
-  "stashes": 4.8,
-  "stash": 2.4,
-  "howto": 4.8,
-  "pause": 11.9,
+  "stats": 10.9,
+  "stashes": 6.5,
+  "stash": 2.2,
+  "howto": 4.3,
+  "pause": 15.2,
   "sound": 0,
   "replay-intro": 0,
   "restart": 0,
-  "menu": 9.5,
-  "reset-stats": 2.4,
-  "reset-all": 2.4,
+  "menu": 13,
+  "reset-stats": 2.2,
+  "reset-all": 2.2,
   "telemetry-toggle": 0,
-  "shop": 4.8,
-  "log": 4.8,
+  "shop": 6.5,
+  "log": 8.7,
   "sniff": 0,
   "buy": 0,
   "reward": 0
  },
  "audience": {
   "device": {
-   "desktop": 2,
+   "desktop": 3,
    "phone": 4
   },
   "os": {
    "windows": 2,
-   "ios": 4
+   "ios": 4,
+   "mac": 1
   },
   "browser": {
-   "chrome": 2,
+   "chrome": 3,
    "safari": 4
   },
   "country": {
-   "US": 6
+   "US": 7
   },
   "language": {
-   "en": 6
+   "en": 7
   },
   "width": {
    "768–1199px": 1,
    "400–767px": 4,
-   "under 400px": 1
+   "under 400px": 1,
+   "1200px+": 1
   },
   "referrer": {},
   "installed": 0,
@@ -401,7 +404,7 @@
   "reducedMotion": 0
  },
  "health": {
-  "sessionsWithErrors": 7.1,
+  "sessionsWithErrors": 6.5,
   "top": [
    {
     "at": "main.js:926",
@@ -413,11 +416,11 @@
  "versions": [
   {
    "v": "v1.8",
-   "players": 6,
-   "games": 7,
-   "medLevel": 2,
-   "medMin": 3,
-   "zapped": 33.3,
+   "players": 7,
+   "games": 8,
+   "medLevel": 3,
+   "medMin": 4.5,
+   "zapped": 25,
    "avgLen": 3.5
   },
   {
