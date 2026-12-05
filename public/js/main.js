@@ -76,7 +76,6 @@ const ready = Promise.all([
   fetch('data/hoards.json').then((r) => r.json()).then((h) => { hoards = h; }),
 ]).then(() => {
   $('#dictStatus').textContent = `${fmt(dict.list.length)} words ready`;
-  if (dict.meta) $('#dictMeta').textContent = `${fmt(dict.meta.words)} words · updated ${dict.meta.built}`;
 }).catch((err) => {
   console.error(err);
   $('#dictStatus').textContent = 'Could not load the dictionary. Check your connection and reload.';
@@ -1117,7 +1116,7 @@ function renderRank() {
   chip.hidden = !lb.on || !game || !!intro;
   if (chip.hidden) return;
   const you = b && b.you && b.you.rank;
-  chip.innerHTML = you ? `🏆 <b>#${fmt(you)}</b><small> of ${fmt(b.total)} this week${b.you.checking ? ' (checking)' : ''}</small>` : '🏆 <small>This week</small>';
+  chip.innerHTML = you ? `🏆 <b>#${fmt(you)}</b><small> of ${fmt(b.total)} this week</small>` : '🏆 <small>This week</small>';
   chip.setAttribute('aria-label', you ? `This week's leaderboard: you're number ${you} of ${b.total}` : "This week's leaderboard");
 }
 
@@ -1125,18 +1124,18 @@ function boardFrame(mode, inner) {
   const tabs = ['classic', 'action'].map((m) => `<button class="btn ${m === mode ? 'primary' : 'ghost'}" data-action="board" data-mode="${m}">${m === 'classic' ? 'Classic' : 'Action'}</button>`).join('');
   const r = untilReset();
   return `<h2>🏆 This week's leaderboard</h2><div class="btns tabs">${tabs}</div><div id="boardBody">${inner}</div>
-    <p class="small">You're playing as <b>${esc(lb.name)}</b> (a made-up name, so nobody sees who you are). Your best score this week counts. New week in ${r.left} (${esc(r.local)}).</p>
+    <p class="small">You're <b>${esc(lb.name)}</b>. Your best game this week counts. New week in ${r.left}.</p>
     <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`;
 }
 function drawBoard(b) {
   const body = $('#boardBody');
   if (!body || !b || b.mode !== boardOpen) return;
-  const row = (r) => `<tr class="${r.you ? 'you' : ''}${r.checking ? ' checking' : ''}"><td>#${fmt(r.rank)}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}${r.checking ? ' <span class="chk" title="Being checked">checking</span>' : ''}</td><td>L${r.level}</td><td>${fmt(r.score)}</td></tr>`;
+  const row = (r) => `<tr class="${r.you ? 'you' : ''}${r.checking ? ' checking' : ''}"><td>#${fmt(r.rank)}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>L${r.level}</td><td>${fmt(r.score)}</td></tr>`;
   const rows = b.top.map(row);
   if (b.you.rank && !b.top.some((r) => r.you)) rows.push('<tr class="gap"><td colspan="4">…</td></tr>' + row({ ...b.you, you: true }));
   body.innerHTML = b.top.length
     ? `<table class="board-table"><thead><tr><th>Place</th><th>Player</th><th>Level</th><th>Score</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-       <p class="small"><span class="live-dot"></span>Live · ${fmt(b.total)} player${b.total === 1 ? '' : 's'} this week. Your new scores show here right away. Every game is checked by replaying it move by move, and other players' scores appear once they pass, usually within minutes.${b.you.rank ? '' : ' Make a word to get on the board!'}</p>`
+       <p class="small"><span class="live-dot"></span>Live · ${fmt(b.total)} player${b.total === 1 ? '' : 's'} this week.${b.you.rank ? '' : ' Make a word to get on the board!'}</p>`
     : '<p>No scores in this mode yet this week. Be the first!</p>';
 }
 async function openBoard(mode) {
@@ -1517,8 +1516,8 @@ function openStats() {
       <div class="stat"><span>Stashes done</span><b>${s.stashesDone} / ${hoards.length}</b></div>
       <div class="stat"><span>Reshuffles</span><b>${s.scrambles}</b></div>
     </div>
-    <h3>Play data</h3>
-    <p class="small">To learn what's working, Vowel Play sends anonymous play data: how far games get and how they end, play time, word lengths (never the words), device type and errors. A random id stands in for you: no names, accounts, cookies or IP addresses. <a href="stats/" target="_blank" rel="noopener">See what it shows</a>.</p>
+    <h3>Sharing</h3>
+    <p class="small">Vowel Play shares anonymous play stats to help make the game better. Never your name or your words. <a href="stats/" target="_blank" rel="noopener">See the stats</a>.</p>
     <div class="report-row">
       <button class="btn ghost" data-action="telemetry-toggle">Share play data: <b>${journal.on ? 'On' : 'Off'}</b></button>
       ${COLLECTOR_BASE ? `<button class="btn ghost" data-action="board-toggle" data-tip="Show your best score this week on the weekly leaderboard, as ${esc(lb.name)}">Weekly leaderboard: <b>${settings.board === false ? 'Off' : 'On'}</b></button>` : ''}
@@ -1609,7 +1608,7 @@ document.addEventListener('click', (e) => {
           <li>your saved Classic and Action games</li>
           <li>the intro and Sprocket's tips (they'll show again)</li>
         </ul>
-        <p class="small">Your sound and privacy settings stay. Scores already on this week's leaderboard stay until the week ends. This can't be undone.</p>
+        <p class="small">Your sound settings stay. This can't be undone.</p>
         <div class="btns"><button class="btn ghost" data-action="stats">Keep my progress</button><button class="btn primary danger" data-action="reset-all-yes">Reset everything</button></div>`);
       break;
     case 'reset-all-yes': {

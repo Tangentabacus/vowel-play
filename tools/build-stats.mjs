@@ -280,7 +280,7 @@ const html = `<!DOCTYPE html>
   .wide{grid-column:1/-1;}
 </style></head><body><main>
 <h1>How Vowel Play is <span>being played</span></h1>
-<p class="sub">Anonymous play data sent by <a href="../">the game</a> on its own: a random id per device, no names, accounts or IP addresses, and never the words people make (only their lengths). Players can switch it off in Stats. Data through ${esc(S.through)}.</p>
+<p class="sub">How everyone's playing <a href="../">Vowel Play</a>, from anonymous stats. Through ${esc(S.through)}.</p>
 <div class="tiles">
 ${tile(fmt(S.players), 'players, all time')}${tile(fmt(S.newThisWeek), 'new in the last 7 days')}${tile(fmt(S.active.day), 'played on the latest day')}
 ${tile(fmt(S.active.week), 'played in the last 7 days')}${tile(fmt(S.active.month), 'played in the last 30 days')}${tile(fmt(S.hours), 'hours played')}
@@ -325,7 +325,7 @@ ${tile(fmt(games.length), 'games')}${tile(fmt(S.words.total), 'words made')}${ti
   <section><h2>Errors</h2><p class="note">${fmt(S.health.sessionsWithErrors, '%')} of visits hit an error. Shown by where in the code they happened.</p>${table(['where', 'times', 'players'], S.health.top.map((e) => [e.at, fmt(e.n), fmt(e.players)]))}</section>
   <section class="wide"><h2>By version</h2><p class="note">To see whether a change helped. Finished games only.</p>${table(['version', 'players', 'games', 'median level', 'median minutes', 'ended by a zap', 'average word'], S.versions.map((v) => [v.v, fmt(v.players), fmt(v.games), fmt(v.medLevel), fmt(v.medMin), fmt(v.zapped, '%'), fmt(v.avgLen)]))}</section>
 </div>
-<p class="sub" style="margin-top:30px">Built from ${fmt(all.length)} records. The raw log is in the game's repository under analytics/log.</p>
+<p class="sub" style="margin-top:30px">Built from ${fmt(all.length)} records.</p>
 </main></body></html>
 `;
 
