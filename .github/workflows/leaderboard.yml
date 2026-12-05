@@ -37,8 +37,9 @@ jobs:
           if [ -n "$STATS_URL" ]; then n=$(curl -sf -m 20 -H "authorization: Bearer $STATS_TOKEN" "$STATS_URL/pending?count=1" || echo 0); fi
           echo "count=$n" >> "$GITHUB_OUTPUT"
           echo "$n game(s) waiting"
-          # once a day, run the full job anyway so the keep-alive check happens
-          if [ "$(date -u +%H%M)" -lt 0005 ]; then echo "stale=1" >> "$GITHUB_OUTPUT"; fi
+          # once a day (any run in the midnight UTC hour, since GitHub often runs schedules late), run the
+          # full job anyway so the keep-alive check happens
+          if [ "$(date -u +%H)" = "00" ]; then echo "stale=1" >> "$GITHUB_OUTPUT"; fi
 
   verify:
     needs: waiting

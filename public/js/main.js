@@ -1136,7 +1136,7 @@ function drawBoard(b) {
   if (b.you.rank && !b.top.some((r) => r.you)) rows.push('<tr class="gap"><td colspan="4">…</td></tr>' + row({ ...b.you, you: true }));
   body.innerHTML = b.top.length
     ? `<table class="board-table"><thead><tr><th>Place</th><th>Player</th><th>Level</th><th>Score</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-       <p class="small"><span class="live-dot"></span>Live · ${fmt(b.total)} player${b.total === 1 ? '' : 's'} this week. New scores show up as they're played. Each is then checked by replaying the game move by move, and anything that doesn't add up is removed within minutes.${b.you.rank ? '' : ' Make a word to get on the board!'}</p>`
+       <p class="small"><span class="live-dot"></span>Live · ${fmt(b.total)} player${b.total === 1 ? '' : 's'} this week. Your new scores show here right away. Every game is checked by replaying it move by move, and other players' scores appear once they pass, usually within minutes.${b.you.rank ? '' : ' Make a word to get on the board!'}</p>`
     : '<p>No scores in this mode yet this week. Be the first!</p>';
 }
 async function openBoard(mode) {
@@ -1593,6 +1593,7 @@ document.addEventListener('click', (e) => {
     case 'board-toggle':
       settings.board = settings.board === false;
       store.set('settings', settings);
+      if (settings.board === false) lb.clear();
       renderRank();
       openStats();
       break;

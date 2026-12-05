@@ -3,7 +3,7 @@
 // Replayable: every random choice comes from a seeded generator, the combo battery runs on the
 // game's own clock, Action mode advances in fixed steps, and every move goes into this.log. Given
 // the seed, the starting stash progress and the log, tools/verify-runs.mjs replays a game exactly
-// and recomputes its score, which is how the daily leaderboard checks scores.
+// and recomputes its score, which is how the weekly leaderboard checks scores.
 // Only + - * / and integer maths are used for anything that feeds a decision, so the replay comes
 // out identical in every JavaScript engine (Math.exp and friends can differ in the last digit).
 

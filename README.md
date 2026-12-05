@@ -25,7 +25,7 @@ Sparks are always vowels and drop into random columns. The drop rate starts low 
 - **Combo battery**: quick words in a row (within 10s of each other) charge Sprocket's battery; it holds for 5s after each word, then slowly burns off. A full battery sets off OVERDRIVE (a burst worth 60% of the level's target, then double points for 9 seconds), with the background crackling as it charges
 - Now and then (every 5–10 words, at random) Sprocket says what one of your words means: short, sometimes silly definitions of its own (`public/data/defs.json`), or the first sense from the [Free Dictionary API](https://dictionaryapi.dev/) (Wiktionary, CC BY-SA) for other words. Words it has already defined are skipped
 - **Reshuffle asks first**: tapping Sprocket opens a confirmation, so a stray tap can't scramble the board
-- **Weekly leaderboard**: each player's best score this week (Monday to Monday, UTC) per mode. It follows play live: new scores show at once, marked "checking", and the board refreshes itself while it's open. The top bar shows your place; tap it for the top 10. Names are made from the player's random id (`public/js/names.js`), never typed, and players can opt out in Stats
+- **Weekly leaderboard**: each player's best score this week (Monday to Monday, UTC) per mode. It follows play live: your own new scores show at once, marked "checking"; other players' appear once they pass the replay check (usually within minutes). The board refreshes itself while it's open. The top bar shows your place; tap it for the top 10. Names are made from the player's random id (`public/js/names.js`), never typed, and players can opt out in Stats
 - **Reset all progress** (Stats): wipes stats, stashes and saved games and replays the intro and tips, after a confirmation. Sound and privacy settings are kept
 - Tooltips on hover (after a short pause) and keyboard focus, plus next-step nudges for new players on the same clock as the hints; screen-reader announcements for words, levels, sparks and game over
 - The intro is a guided tour: Sprocket flies to each part of the screen, points at it, and a spotlight dims everything else
@@ -43,16 +43,18 @@ How it flows:
 ## The weekly leaderboard, and why scores can't be faked
 Every game is replayable: all randomness comes from a seeded generator, the combo battery runs on the game's own clock, Action mode advances in fixed 0.1s steps, and every move is logged (`public/js/game.js`). Only basic arithmetic feeds decisions (`dexp` instead of `Math.exp`), so a replay comes out identical in every browser engine.
 
-The game never just claims a score. It sends the whole game to the collector: the seed, the starting stash progress, every move with its time, and the build it was played on (each deploy stamps the commit id into the script addresses). It shows on the board right away, marked *checking*. Every 5 minutes the **Leaderboard check** workflow runs `tools/verify-runs.mjs`, which:
+The game never just claims a score. It sends the whole game to the collector: the seed, the starting stash progress, every move with its time, and the build it was played on (each deploy stamps the commit id into the script addresses). The player sees it on the board right away, marked *checking*; other players see it once it passes. Before storing it, the collector turns away anything malformed or impossible (the level must match the score, and the score must be possible for the number of words), and rate limits stop floods. Every 5 minutes the **Leaderboard check** workflow runs `tools/verify-runs.mjs`, which:
 - loads the rules, word list and stashes of that exact commit from git;
 - replays the game move by move;
 - passes it only if the replay gives the same score and level, every word is real and on the board, and the timing is humanly possible.
 
-Passed games lose the *checking* mark. Failed ones come off the board for good, usually within minutes; GitHub can run 5-minute schedules late when it's busy. A quick first job asks the collector whether anything is waiting, so idle runs take only seconds.
+Passed games lose the *checking* mark and appear for everyone. Failed ones come off the board for good, usually within minutes; GitHub can run 5-minute schedules late when it's busy. A quick first job asks the collector whether anything is waiting, so idle runs take only seconds.
 
 What it can't stop: someone using a word-finder program and entering the words by hand at human speed.
 
 To keep replays exact, the word list is served exactly as committed. The **Dictionary refresh** workflow rebuilds it every Monday and commits it, rather than the deploy rebuilding it on the fly.
+
+How the game and server behave (privacy, limits, retries, what any future app must do) is in [docs/backend.md](docs/backend.md).
 
 ## Costs: none
 Everything runs on free tiers with no card on file, so nothing can ever be billed:
@@ -74,6 +76,7 @@ npx wrangler login
 npx wrangler d1 create vowel-play-stats          # put the database_id it prints into wrangler.toml
 npx wrangler d1 execute vowel-play-stats --remote --file schema.sql
 npx wrangler secret put EXPORT_TOKEN             # any long random string
+npx wrangler secret put PSEUDO_KEY               # another long random string; never change it
 npx wrangler deploy                              # prints the worker's URL
 ```
 Then set `COLLECTOR` in `public/js/journal.js` to `<worker URL>/e`. Add two repository secrets: `STATS_URL` (the worker URL) and `STATS_TOKEN` (the same EXPORT_TOKEN). The Play data and Leaderboard check workflows both use them. Test locally with `npx wrangler dev`, with `EXPORT_TOKEN=...` in `worker/.dev.vars`.
@@ -86,7 +89,7 @@ Then set `COLLECTOR` in `public/js/journal.js` to `<worker URL>/e`. Add two repo
 
 It keeps only words of 3–15 letters a–z, removes offensive terms ([LDNOOBW](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) plus `data/blocklist.txt`, with `data/allowlist.txt` for false positives), and drops words with a Q that isn't followed by U, because the board only deals "Qu" tiles. Bonus Words come from the [google-10000-english](https://github.com/first20hours/google-10000-english) no-swears list.
 
-The GitHub Action rebuilds the list on every push and every Monday. If an upstream source is down, it keeps the committed copy.
+The Dictionary refresh workflow rebuilds the list every Monday and commits it. If an upstream source is down, it keeps the committed copy.
 
 ```sh
 node tools/build-dictionary.mjs   # rebuild locally

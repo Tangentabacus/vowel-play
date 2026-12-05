@@ -853,7 +853,7 @@ body.guided .bubble { display: none; }
 :focus-visible { outline: 3px solid #ffe45c; outline-offset: 3px; }
 .btn:focus-visible, .icon-btn:focus-visible, .rank-chip:focus-visible { outline: 3px solid #ffe45c; outline-offset: 3px; }
 
-/* ---------- daily leaderboard ---------- */
+/* ---------- weekly leaderboard ---------- */
 .rank-chip {
   display: inline-flex; align-items: baseline; gap: 4px; margin-left: 12px; padding: 5px 10px; border-radius: 99px;
   background: hsl(var(--hue) 30% 18% / .9); border: 1px solid var(--line); font-size: 14px; color: var(--gold); white-space: nowrap;

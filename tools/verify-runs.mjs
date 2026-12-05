@@ -2,7 +2,7 @@
 /* The leaderboard's referee. Fetches games waiting on the collector, replays each one move by move
    with the exact rules (public/js/game.js), word list and stashes of the build it was played on
    (read from git at that commit), and reports which ones check out. Only games whose replay gives
-   the claimed score reach the daily board.
+   the claimed score stay on the weekly board.
 
      STATS_URL=... STATS_TOKEN=... node tools/verify-runs.mjs
      node tools/verify-runs.mjs --file runs.json [--dev]     (check runs from a file, print results)
@@ -110,7 +110,8 @@ async function main() {
   const verdicts = [];
   for (const r of runs) verdicts.push(await verify(r));
   const good = verdicts.filter((v) => v.ok).length;
-  for (const v of verdicts) if (!v.ok) console.log(`rejected ${v.gid}: ${v.reason}`);
+  // (this log is public on GitHub, so it never prints game or player ids)
+  for (const v of verdicts) if (!v.ok) console.log(`rejected a game claiming ${v.score}: ${v.reason}`);
   console.log(`checked ${verdicts.length}: ${good} passed, ${verdicts.length - good} rejected`);
   if (arg('file')) { console.log(JSON.stringify(verdicts)); return; }
   if (verdicts.length) {
