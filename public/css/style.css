@@ -615,7 +615,7 @@ body.zap-flash #fx { animation: zapFlash .5s; }
   position: fixed; bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px)); left: 50%; translate: -50% 0; z-index: 70; white-space: nowrap;
   box-shadow: 0 10px 30px -8px rgba(0,0,0,.7); color: var(--text);
   background: hsl(var(--hue) 30% 18% / .92); border: 1px solid var(--line); color: var(--muted);
-  font-size: 13px; font-weight: 600; padding: 7px 14px; border-radius: 99px; pointer-events: none;
+  font: 700 14px var(--font); padding: 9px 16px; border-radius: 99px; cursor: pointer;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: toastIn .4s cubic-bezier(.3, 1.4, .5, 1);
 }
 .tut-pill.out { animation: toastOut .35s forwards; }
@@ -949,3 +949,7 @@ body.guided .bubble { display: none; }
 .best-line { grid-column: 1 / -1; justify-self: end; font-size: 11px; line-height: 1; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-top: -2px; }
 .best-line b { color: var(--text); font-variant-numeric: tabular-nums; }
 .best-line.beat b { color: var(--gold); }
+
+/* intro: "tap to continue" under Sprocket's words */
+#guide .guide-say .tut-next { display: block; margin-top: 7px; font-size: 12px; font-weight: 800; letter-spacing: .03em; color: #6a49ee; animation: pulse .8s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) { #guide .guide-say .tut-next { animation: none; } }

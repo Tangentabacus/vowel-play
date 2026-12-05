@@ -11,7 +11,7 @@ import { AVATARS, OUTFITS, THEMES, ITEMS, FREE, rewardNeed } from './looks.js';
 import { Journal, COLLECTOR_BASE } from './journal.js';
 import { Leaderboard, untilReset } from './leaderboard.js';
 import { step, hideTip, stepShowing } from './tips.js';
-import { Definer } from './defs.js';
+import { Definer, setThemes } from './defs.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -108,7 +108,7 @@ dress(wallet.look);
 const dict = new Dictionary();
 const ready = Promise.all([
   dict.load(),
-  fetch('data/hoards.json').then((r) => r.json()).then((h) => { hoards = h; }),
+  fetch('data/hoards.json').then((r) => r.json()).then((h) => { hoards = h; setThemes(h); }),
 ]).then(() => {
   $('#dictStatus').textContent = `${fmt(dict.list.length)} words ready`;
 }).catch((err) => {
@@ -511,6 +511,28 @@ function introWait(ms) {
   });
 }
 
+// Wait for the player to tap (or click, or press Enter) before the next step of the intro.
+// A pulsing prompt sits under Sprocket's words. Taps in the first moment don't count, so a
+// double tap can't skip a step by accident.
+const TAP = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
+const CONTINUE = TAP === 'Tap' ? 'Tap to continue ›' : 'Click or press Enter to continue ›';
+function introNext(label = CONTINUE) {
+  return new Promise((resolve, reject) => {
+    if (intro.skipped) return reject(SKIPPED);
+    const say = $('#guide .guide-say');
+    const tag = document.createElement('span');
+    tag.className = 'tut-next';
+    tag.textContent = label;
+    say.append(tag);
+    placeSay();
+    const t0 = performance.now();
+    const finish = () => { intro.next = null; intro.waiters.delete(skip); tag.remove(); };
+    const skip = () => { finish(); reject(SKIPPED); };
+    intro.next = () => { if (performance.now() - t0 < 450) return; finish(); sfx.select(1); resolve(); };
+    intro.waiters.add(skip);
+  });
+}
+
 function finger() {
   let f = $('#fx .tut-finger');
   if (!f) { f = document.createElement('div'); f.className = 'tut-finger'; $('#fx').append(f); }
@@ -667,22 +689,24 @@ async function introScript(ids) {
   const g = guideBot();
   await guideTo(null, "Hi, I'm Sprocket! Let me show you around.", 700);
   g.react('wave', 1600);
-  await introWait(1300);
+  await introNext();
 
   // 1. spelling
   spot(tilesRect(ids.word));
-  await guideTo(tilesRect(ids.word), 'Link touching letters to spell a word…');
-  await introWait(500);
-  await traceWord(ids.word, 280, () => guideSay('…then tap the last letter again to send it.'));
+  await guideTo(tilesRect(ids.word), 'Link touching letters to spell a word. Watch!');
+  await introWait(900);
+  await traceWord(ids.word, 420, () => guideSay('…then tap the last letter again to send it.'));
   g.react('happy', 1200);
+  await introWait(700);
   spot($('.score-wrap').getBoundingClientRect());
   await guideTo($('.score-wrap').getBoundingClientRect(), 'Words score points. Longer words score way more!');
-  await introWait(1500);
+  await introNext();
 
   // 2. gems
   spot(tilesRect(ids.planet));
   await guideTo(tilesRect(ids.planet), 'Longer words earn gem tiles…');
-  await traceWord(ids.planet, 200);
+  await introWait(900);
+  await traceWord(ids.planet, 300);
   // keep the new gem out of the spark's path in column 5
   let gem = [...game.tiles()].find((q) => q.t.kind !== 'normal' && q.t.kind !== 'spark');
   if (gem && gem.c === 5) {
@@ -697,7 +721,7 @@ async function introScript(ids) {
     sfx.gem();
     g.react('impressed', 1600);
     await guideTo(r, 'A gem! Use it in a word to multiply the score.');
-    await introWait(1500);
+    await introNext();
   }
 
   // 3. sparks
@@ -709,12 +733,13 @@ async function introScript(ids) {
   const spRect = () => tileEls.get(sp.id).getBoundingClientRect();
   spot(spRect(), 10);
   await guideTo(spRect(), 'Uh oh, a spark! Each turn it burns the tile below it and sinks.');
+  await introNext(`${TAP} to watch it sink ›`);
   for (let i = 0; i < 3; i++) {
-    await introWait(950);
     game.surge();
     render();
     await new Promise((r) => setTimeout(r, 280));
     spot(spRect(), 10);
+    await introWait(1000);
   }
   sp.warned = true;
   render();
@@ -722,43 +747,50 @@ async function introScript(ids) {
   spot(floor, 6);
   g.react('panic', 2000);
   await guideTo(spRect(), "If it reaches the bottom and you don't use it… it zaps me!");
-  await introWait(1700);
+  await introNext();
 
   // 4. ground it
   spot(tilesRect([ids.z, sp.id, ids.p]));
   await guideTo(tilesRect([ids.z, sp.id, ids.p]), 'Use the spark in a word to ground it.');
-  await traceWord([ids.z, sp.id, ids.p], 260);
+  await introWait(900);
+  await traceWord([ids.z, sp.id, ids.p], 380);
   g.react('happy', 1400);
   guideSay('Phew. Grounded!');
-  await introWait(1000);
+  await introNext();
 
   // 5. the battery
   const bat = $('#battery');
   spot(bat.getBoundingClientRect(), 10);
   await guideTo(bat.getBoundingClientRect(), 'Make words quickly to charge my battery. Fill it for OVERDRIVE: big points!');
-  for (const c of [30, 60, 90]) { introCharge = c; tickCombo(); bumpBattery(); await introWait(450); }
+  for (const c of [30, 60, 90]) { introCharge = c; tickCombo(); bumpBattery(); await introWait(600); }
   g.react('charged', 1200);
-  await introWait(900);
+  await introNext();
   introCharge = null; tickCombo();
 
   // 6. bonus word
   const bonus = $('.bonus-card').getBoundingClientRect();
   spot(bonus, 4);
   await guideTo(bonus, 'Spell the bonus word for big bonus points.');
-  await introWait(1600);
+  await introNext();
 
-  // 7. reshuffle (back home in the card)
+  // 7. stashes and coins
+  const book = $('[data-action="log"]').getBoundingClientRect();
+  spot(book, 6);
+  await guideTo(book, 'Themed words, like dog breeds or fruit, fill your stashes and earn coins. Peek at them here.');
+  await introNext();
+
+  // 8. reshuffle (back home in the card)
   const card = $('.mascot-card').getBoundingClientRect();
   spot(card, 4);
   await guideTo(card, "Stuck? Tap me to reshuffle. I'll ask first, and sparks rush in!");
   g.react('wave', 1600);
-  await introWait(1900);
+  await introNext();
 
   spot(null);
   g.react('happy', 1400);
   await guideTo(null, "That's it! Go long, and keep the sparks off the floor.", 500);
   finger().classList.remove('show');
-  await introWait(1400);
+  await introNext(`${TAP} to start playing ›`);
 }
 
 // Drop the demo board out of view before the real game falls in.
@@ -776,14 +808,28 @@ async function clearIntroBoard() {
   tileEls.clear();
 }
 
-function onIntroSkip(e) {
+// During the intro: a tap, click, Enter or Space moves on to the next step (when Sprocket is
+// waiting); the Skip intro button or Esc ends it.
+function skipIntro() {
   if (!intro || intro.skipped) return;
-  if (e.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+  intro.skipped = true;
+  for (const w of [...intro.waiters]) w();
+  intro.waiters.clear();
+}
+function onIntroInput(e) {
+  if (!intro || intro.skipped) return;
+  if (e.type === 'keydown') {
+    if (['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') skipIntro();
+    else if (['Enter', ' ', 'ArrowRight'].includes(e.key) && intro.next) intro.next();
+    return;
+  }
   e.preventDefault();
   e.stopPropagation();
-  intro.skipped = true;
-  for (const w of intro.waiters) w();
-  intro.waiters.clear();
+  if (e.target.closest && e.target.closest('.tut-pill')) skipIntro();
+  else if (intro.next) intro.next();
 }
 
 async function runIntro() {
@@ -797,9 +843,11 @@ async function runIntro() {
   game.listener = (type, data) => { if (type === 'fry') { pendingFry.push(...data); sfx.fry(); } };
   bot.setHype(35); bot.poke();
   $('#modeLabel').textContent = 'Intro';
-  const pill = document.createElement('div');
+  const pill = document.createElement('button');
   pill.className = 'tut-pill';
-  pill.textContent = 'Intro · tap anywhere to skip';
+  pill.type = 'button';
+  pill.textContent = 'Skip intro ✕';
+  pill.setAttribute('aria-label', 'Skip the intro');
   document.body.append(pill);
   document.body.classList.add('intro');
   updateHUD();
@@ -809,14 +857,14 @@ async function runIntro() {
   renderRank();
   requestAnimationFrame(layout);
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  ['pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, onIntroSkip, { capture: true }));
+  ['pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, onIntroInput, { capture: true }));
   try {
     await introWait(600);
     await introScript(ids);
   } catch (err) {
     if (err !== SKIPPED) console.error(err);
   }
-  ['pointerdown', 'keydown'].forEach((t) => window.removeEventListener(t, onIntroSkip, { capture: true }));
+  ['pointerdown', 'keydown'].forEach((t) => window.removeEventListener(t, onIntroInput, { capture: true }));
   const skipped = intro.skipped;
   intro = null; // stays null from here: the outro must not be cancellable
   pill.classList.add('out');
