@@ -247,7 +247,7 @@ ${bars}<text x="${pad}" y="${H - 1}" fill="#9d94b8" font-size="11">${esc(rows[0]
 const retLine = (r, what) => (r.pool ? `${pct(r.n, r.pool)}% ${what} <span class="dim">(of ${r.pool})</span>` : `— ${what}`);
 const LEN_LABEL = (k) => (k === '10' ? '10+ letters' : `${k} letters`);
 const GEM_LABEL = { mint: 'Mint ●', amber: 'Amber ▲', cobalt: 'Cobalt ◆', prism: 'Prism ★' };
-const UI_LABEL = { stats: 'opened Stats', stashes: 'opened Stashes', stash: 'looked in a stash', howto: 'opened How to play', pause: 'paused', sound: 'toggled sound', 'replay-intro': 'replayed the intro', restart: 'restarted a game', menu: 'quit to the menu', 'reset-stats': 'reset their stats', 'reset-all': 'reset all progress', 'telemetry-toggle': 'switched play data off/on' };
+const UI_LABEL = { stats: 'opened Stats', stashes: 'opened Stashes', stash: 'looked in a stash', howto: 'opened How to play', pause: 'paused', sound: 'toggled sound', 'replay-intro': 'replayed the intro', restart: 'restarted a game', menu: 'quit to the menu', 'reset-stats': 'reset their stats', 'reset-all': 'reset all progress', 'telemetry-toggle': 'switched play data off/on', shop: 'opened the Shop', log: 'opened their word list', sniff: 'sniffed out a stash word', buy: 'bought something', reward: 'earned a stash reward' };
 const INPUT_LABEL = { tap: 'tapping tiles', drag: 'dragging across', type: 'typing' };
 const OS_LABEL = { ios: 'iOS', android: 'Android', windows: 'Windows', mac: 'macOS', linux: 'Linux', chromeos: 'ChromeOS', other: 'other' };
 

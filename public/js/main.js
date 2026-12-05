@@ -6,7 +6,8 @@ import { Dictionary } from './dict.js';
 import { store, freshStats } from './store.js';
 import { Sfx } from './audio.js';
 import { QUIPS } from './quips.js';
-import { Robot } from './robot.js';
+import { Robot, dress, robotSVG } from './robot.js';
+import { AVATARS, OUTFITS, THEMES, ITEMS, FREE, rewardNeed } from './looks.js';
 import { Journal, COLLECTOR_BASE } from './journal.js';
 import { Leaderboard, untilReset } from './leaderboard.js';
 import { step, hideTip, stepShowing } from './tips.js';
@@ -24,8 +25,11 @@ const showCh = (ch) => (ch === 'qu' ? 'Qu' : ch.toUpperCase());
 function setLevelLook(level) {
   const k = level - 1;
   const root = document.documentElement.style;
-  const t = (k * 11 + 40) % 160;              // zigzag 225° (blue) ↔ 305° (violet), 11° per level
-  root.setProperty('--hue', String(225 + (t < 80 ? t : 160 - t)));
+  const th = THEMES[wallet.theme] || THEMES.midnight;   // Midnight: zigzag 225° (blue) ↔ 305° (violet)
+  const t = (k * 11 + 40) % (2 * th.swing);             // 11° per level
+  root.setProperty('--hue', String((th.base + (t < th.swing ? t : 2 * th.swing - t)) % 360));
+  root.setProperty('--accent', th.accent);
+  root.setProperty('--accent2', th.accent2);
   root.setProperty('--bx', (68 + 22 * Math.sin(k * 1.3)).toFixed(1) + '%');
   root.setProperty('--by', (12 + 14 * Math.cos(k * 0.9)).toFixed(1) + '%');
 }
@@ -70,6 +74,37 @@ const stats = loadStats();
 const hoardProgress = store.get('hoards', {});
 let hoards = [];
 
+// ---------- coins and unlocks (this device only; never part of the score) ----------
+// wallet: { coins, owned: [item ids], look: { avatar, hat, face, neck }, theme, earned (all-time) }
+const wallet = (() => {
+  const w = store.get('wallet', {});
+  return { coins: w.coins || 0, earned: w.earned || 0, owned: [...new Set([...(w.owned || []), ...FREE])], look: { avatar: 'sprocket', ...(w.look || {}) }, theme: w.theme || 'midnight' };
+})();
+const saveWallet = () => { if (!resetting) store.set('wallet', wallet); };
+const owns = (id) => wallet.owned.includes(id);
+let gameCoins = 0; // earned this game
+const SNIFF_COST = 15;
+function earn(n) {
+  if (!n || intro) return;
+  wallet.coins += n; wallet.earned += n; gameCoins += n;
+  saveWallet();
+}
+function grant(id) {
+  if (owns(id)) return false;
+  wallet.owned.push(id);
+  saveWallet();
+  return true;
+}
+// A stash reward, once enough of its words are found.
+function checkReward(stash) {
+  const item = Object.values(ITEMS).find((i) => i.reward === stash.id);
+  if (!item || owns(item.id) || (hoardProgress[stash.id] || []).length < rewardNeed(stash)) return;
+  grant(item.id);
+  journal.track('ui', { k: 'reward' });
+  setTimeout(() => { toast(`🎁 ${stash.icon} Unlocked: ${item.name}! Try it in the Shop.`, 'gold'); sfx.levelUp(); mood('love', 1800); }, 900);
+}
+dress(wallet.look);
+
 const dict = new Dictionary();
 const ready = Promise.all([
   dict.load(),
@@ -112,6 +147,7 @@ function show(id) {
 
 function refreshMenu() {
   $('.board-btn').hidden = !lb.on;
+  $('#menuCoins').textContent = fmt(wallet.coins);
   for (const mode of ['classic', 'action']) {
     $(`[data-action="continue-${mode}"]`).hidden = !store.get('save.' + mode, null);
   }
@@ -269,6 +305,27 @@ function updateHUD() {
   $('#recent').innerHTML = game.words.slice(-7).reverse().map((w) => `<li><span>${esc(w.word)}</span><span>${fmt(w.points)}</span></li>`).join('');
   $('#modeLabel').textContent = intro ? 'Intro' : game.mode === 'classic' ? 'Classic' : 'Action';
   setLevelLook(game.level);
+  updateBest();
+}
+
+// Your best score in this mode, shown live under the score. It's saved the moment you pass it,
+// not just when the game ends.
+const runStart = { best: 0, level: 0, cheered: false }; // records as they stood when this game began
+function updateBest() {
+  if (!game || intro) { $('#bestLine').hidden = true; return; }
+  const m = stats[game.mode];
+  if (game.score > m.best) {
+    m.best = game.score;
+    if (!runStart.cheered && runStart.best > 0) {
+      runStart.cheered = true;
+      setTimeout(() => { toast('🏆 New high score!', 'gold'); mood('ecstatic', 1500); }, 500);
+    }
+  }
+  if (game.level > m.bestLevel) m.bestLevel = game.level;
+  const el = $('#bestLine');
+  el.hidden = false;
+  el.classList.toggle('beat', runStart.best > 0 && game.score > runStart.best);
+  $('#bestScore').textContent = fmt(m.best);
 }
 
 function updateDanger() {
@@ -370,7 +427,7 @@ function sparks(x, y, color, n = 7) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   for (let i = 0; i < n; i++) {
     const s = document.createElement('div');
-    s.className = 'spark';
+    s.className = 'fx-dot';
     const a = Math.random() * Math.PI * 2, d = 25 + Math.random() * 45;
     s.style.cssText = `left:${x}px;top:${y}px;background:${color};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d}px`;
     $('#fx').append(s);
@@ -398,6 +455,10 @@ async function startGame(mode, resume, why) {
   if (saved && game.version !== BUILD) game.ranked = false; // started on an older build: its rules may differ
   journal.track(saved ? 'resume' : 'start', { mode, why });
   game.listener = onGameEvent;
+  if (!saved) gameCoins = 0;
+  // a resumed game may already be the record holder: compare against the record before this game
+  const m0 = stats[mode];
+  Object.assign(runStart, saved ? { best: m0.best, level: m0.bestLevel, cheered: game.score >= m0.best } : { best: m0.best, level: m0.bestLevel, cheered: false });
   if (!stats.firstPlayed) stats.firstPlayed = new Date().toISOString().slice(0, 10);
   closeOverlay();
   show('game');
@@ -811,6 +872,10 @@ function submit() {
   if (res.word.length > (stats.longest || '').length) stats.longest = res.word;
   if (!stats.bestWord || res.points > stats.bestWord.points) stats.bestWord = { word: res.word, points: res.points };
   if (res.bonusWord) stats.bonusWords++;
+  // coins: long words, bonus words, new stash words and overdrive (score milestones come by event)
+  const stashNew = res.extras.filter((e) => e.points === 50).length;
+  earn((res.word.length >= 7 ? 2 : res.word.length >= 5 ? 1 : 0) + (res.bonusWord ? 10 : 0) + stashNew * 5 + (res.burst ? 5 : 0));
+  if (stashNew) for (const h of game.hoardIndex.get(res.word) || []) checkReward(h);
   journal.track('word', { len: res.word.length, input: inputMode, sparks: sparksUsed, gems: res.gems, score: game.score });
   if (res.bonusWord) journal.track('bonus');
   inputMode = 'tap';
@@ -828,6 +893,7 @@ function submit() {
   for (const s of spots) sparks(s.xy[0], s.xy[1], KIND_COLOR[s.kind], res.word.length >= 6 ? 10 : 6);
   const wb = $('#wordBar').getBoundingClientRect();
   floatText('+' + fmt(res.points), wb.left + wb.width / 2, wb.top + wb.height / 2, res.extras.length ? '#8ef4d3' : undefined);
+  if (stashNew) setTimeout(() => floatText(`+${stashNew * 5} 🪙`, wb.left + wb.width / 2, wb.top - 10, '#ffd76a'), 300);
   res.extras.forEach((e, i) => setTimeout(() => toast(`${e.label}  +${fmt(e.points)}`, e.label.includes('complete') || e.label.startsWith('Bonus') ? 'gold' : 'good'), 150 + i * 220));
   const sc = $('#score'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump');
   if (doubled) {
@@ -932,6 +998,7 @@ function onGameEvent(type, data) {
       say('scramble');
       break;
     case 'levelUp':
+      earn(3);
       journal.track('level', { level: data });
       levelUpBg(data);
       setTimeout(() => sfx.levelUp(), 200);
@@ -944,7 +1011,11 @@ function onGameEvent(type, data) {
       journal.track('stash');
       setTimeout(() => toast(`New stash: ${data.icon} ${data.name}`, 'gold'), 600);
       break;
+    case 'stashMilestone':
+      earn(25);
+      break;
     case 'stashComplete':
+      earn(100);
       stats.stashesDone++;
       journal.track('stashDone');
       break;
@@ -1023,12 +1094,15 @@ function endGame() {
   render();
   journal.track('zapped', { mode: game.mode, level: game.level, score: game.score, sparks: game.sparks().length });
   syncScore(true);
+  earn(Math.floor(game.score / 1000));
   announce(`Game over. Final score ${game.score}, level ${game.level}.`);
   const m = stats[game.mode];
   const records = [];
   m.played++;
-  if (game.score > m.best) { m.best = game.score; records.push('score'); }
-  if (game.level > m.bestLevel) { m.bestLevel = game.level; records.push('level'); }
+  if (game.score > runStart.best) records.push('score');
+  if (game.level > runStart.level) records.push('level');
+  m.best = Math.max(m.best, game.score);
+  m.bestLevel = Math.max(m.bestLevel, game.level);
   store.del('save.' + game.mode);
   save();
   const missed = game.bestOnBoard();
@@ -1407,7 +1481,13 @@ window.addEventListener('unhandledrejection', (e) => {
   const at = /([a-z]{2,12}\.js):(\d+)/.exec((r && r.stack) || '');
   journal.track('error', { msg: 'unhandled: ' + ((r && r.message) || String(r)), where: at ? at[0] : '' });
 });
-window.addEventListener('resize', () => requestAnimationFrame(layout));
+// Refit the board whenever its space changes, not just on window resizes: Safari's "Shared with
+// You" banner, the address bar and on-screen keyboards shrink the page without a resize event.
+let layoutQueued = false;
+const relayout = () => { if (layoutQueued) return; layoutQueued = true; requestAnimationFrame(() => { layoutQueued = false; layout(); }); };
+window.addEventListener('resize', relayout);
+window.visualViewport?.addEventListener('resize', relayout);
+if (window.ResizeObserver) new ResizeObserver(relayout).observe($('#boardWrap'));
 
 // ---------- overlays ----------
 function openOverlay(html, { closable = true } = {}) {
@@ -1448,6 +1528,7 @@ function openGameOver(records, missed) {
       <div class="stat"><span>Best word</span><b>${g.best ? esc(g.best.word) + ` <small>${fmt(g.best.points)}</small>` : '—'}</b></div>
       <div class="stat"><span>Longest</span><b>${esc(g.longest || '—')}</b></div>
       <div class="stat"><span>Bonus words</span><b>${g.bonusFound}</b></div>
+      <div class="stat coin-stat"><span>Coins earned</span><b>🪙 ${fmt(gameCoins)}</b></div>
       ${missed ? `<div class="stat"><span>Sprocket spotted</span><b>${esc(missed.word)} <small>${fmt(missed.points)}</small></b></div>` : ''}
     </div>
     <div class="btns">
@@ -1526,38 +1607,183 @@ function openStats() {
     <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`);
 }
 
-function openStashes(focus) {
+// ---------- stashes ----------
+const stashGot = (h) => (hoardProgress[h.id] || []).length;
+const rewardOf = (h) => Object.values(ITEMS).find((i) => i.reward === h.id);
+// What filling more of a stash earns next, in a few words.
+function nextReward(h) {
+  const n = stashGot(h), item = rewardOf(h);
+  if (item && !owns(item.id)) return `🎁 ${item.name} at ${rewardNeed(h)}`;
+  if (n < h.words.length) return `+250 at ${Math.min(h.words.length, (Math.floor(n / 10) + 1) * 10)}`;
+  return 'Complete!';
+}
+// back: where the Back button goes ('log' while playing, else the stash list)
+function openStashes(focus, back = '') {
   if (!hoards.length) return;
   if (focus) {
     const h = hoards.find((x) => x.id === focus);
     const got = new Set(hoardProgress[h.id] || []);
+    const item = rewardOf(h);
     openOverlay(`
       <h2>${h.icon} ${esc(h.name)}</h2>
-      <p>${got.size} of ${h.words.length} found. Complete it in any game for +2,000.</p>
-      <div class="stash-words">${h.words.map((w) => `<span class="${got.has(w) ? 'got' : ''}">${esc(w)}</span>`).join('')}</div>
-      <div class="btns"><button class="btn ghost" data-action="stashes">All stashes</button><button class="btn primary" data-action="close">Done</button></div>`);
+      <p>${got.size} of ${h.words.length} found${item ? ` · ${owns(item.id) ? `🎁 ${esc(item.name)} unlocked` : `find ${rewardNeed(h)} for 🎁 <b>${esc(item.name)}</b>`}` : ''}.
+        Every new one is +50, every 10 is +250, and finishing it is +2,000.</p>
+      <div class="stash-words">${[...h.words].sort((a, b) => got.has(b) - got.has(a)).map((w) => `<span class="${got.has(w) ? 'got' : ''}">${esc(w)}</span>`).join('')}</div>
+      <div class="btns"><button class="btn ghost" data-action="${back === 'log' ? 'log-stashes' : 'stashes'}">Back</button><button class="btn primary" data-action="close">Done</button></div>`);
     return;
   }
-  const cards = hoards.map((h) => {
-    const n = (hoardProgress[h.id] || []).length;
+  const order = [...hoards].sort((a, b) => (stashGot(b) > 0) - (stashGot(a) > 0));
+  const cards = order.map((h) => {
+    const n = stashGot(h);
     const locked = n === 0;
     const done = n === h.words.length;
     return `<button class="stash${locked ? ' locked' : ''}${done ? ' done' : ''}" ${locked ? 'disabled' : `data-action="stash" data-id="${h.id}"`}>
-      <span class="icon">${locked ? '🔒' : h.icon}</span>
-      <b>${locked ? '???' : esc(h.name)}</b>
-      <span class="small">${locked ? 'Find a word to unlock' : `${n} / ${h.words.length}`}</span>
+      <span class="icon">${h.icon}</span>
+      <b>${esc(h.name)}</b>
+      <span class="small">${locked ? 'Spell one to open it' : `${n} / ${h.words.length}`}</span>
       <div class="bar"><div style="width:${(n / h.words.length) * 100}%"></div></div>
+      ${locked ? '' : `<span class="small reward">${esc(nextReward(h))}</span>`}
     </button>`;
   }).join('');
+  const open = hoards.filter((h) => stashGot(h) > 0).length;
   openOverlay(`
     <h2>Stashes</h2>
-    <p>Sprocket collects themed words. Spell any word from a stash to unlock it and see the whole list.</p>
+    <p>Spell themed words in any game to fill these up. ${open} of ${hoards.length} open.</p>
     <div class="stash-grid">${cards}</div>
     <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`);
 }
 
+// A missing word from this stash that's on the board right now (for a sniff), or null.
+function stashWordOnBoard(h) {
+  if (!game || game.over) return null;
+  const got = new Set(hoardProgress[h.id] || []);
+  for (const w of h.words) {
+    if (got.has(w)) continue;
+    const path = game.findPath(w);
+    if (path) return { word: w, path };
+  }
+  return null;
+}
+
+// ---------- in a game: your words, and a quick look at your stashes ----------
+function openLog(tab = 'words') {
+  const tabs = `<div class="seg" role="tablist">
+      <button role="tab" class="${tab === 'words' ? 'on' : ''}" aria-selected="${tab === 'words'}" data-action="log">Words</button>
+      <button role="tab" class="${tab === 'stashes' ? 'on' : ''}" aria-selected="${tab === 'stashes'}" data-action="log-stashes">Stashes</button>
+    </div>`;
+  let body;
+  if (tab === 'words') {
+    const list = game ? game.words.slice().reverse() : [];
+    body = list.length
+      ? `<p class="small">Tap a word to see what it means.</p><ol class="log-words">${list.map((w) => {
+          const icons = (game.hoardIndex.get(w.word) || []).map((h) => h.icon).join('');
+          return `<li><button class="log-word" data-action="define" data-word="${esc(w.word)}" aria-expanded="false"><span>${esc(w.word)}${icons ? ` <i>${icons}</i>` : ''}</span><span>${fmt(w.points)}</span></button><p class="def" hidden></p></li>`;
+        }).join('')}</ol>`
+      : '<p>No words yet this game. Your words will show up here.</p>';
+  } else {
+    const open = hoards.filter((h) => stashGot(h) > 0).sort((a, b) => stashGot(b) / b.words.length - stashGot(a) / a.words.length);
+    const rows = open.map((h) => {
+      const n = stashGot(h), done = n === h.words.length;
+      const sniff = !done && wallet.coins >= SNIFF_COST && stashWordOnBoard(h);
+      return `<li class="log-stash">
+        <button class="ls-main" data-action="log-stash" data-id="${h.id}"><span class="icon">${h.icon}</span><span><b>${esc(h.name)}</b><span class="small">${n} / ${h.words.length} · ${esc(nextReward(h))}</span></span></button>
+        ${sniff ? `<button class="btn ghost sniff" data-action="sniff" data-id="${h.id}" data-tip="One of these is on the board right now. Sprocket will point it out.">👃 Sniff · ${SNIFF_COST} 🪙</button>` : ''}
+      </li>`;
+    }).join('');
+    const closed = hoards.length - open.length;
+    body = `${open.length ? `<p class="small">👃 Sniff shows a word from that stash that's on the board right now.</p><ul class="log-stashes">${rows}</ul>` : '<p>No stashes open yet. Spell a themed word, like a dog breed or a fruit, to open one.</p>'}
+      ${closed ? `<p class="small">${closed} more stash${closed === 1 ? '' : 'es'} to discover.</p>` : ''}`;
+  }
+  openOverlay(`
+    <h2>This game</h2>
+    <p class="coins-line">🪙 <b>${fmt(wallet.coins)}</b> coins${gameCoins ? ` · +${fmt(gameCoins)} this game` : ''}</p>
+    ${tabs}
+    <div class="log-body">${body}</div>
+    <div class="btns"><button class="btn primary" data-action="close">Back to the game</button></div>`);
+}
+
+async function showDefinition(btn) {
+  const def = btn.nextElementSibling;
+  const open = btn.getAttribute('aria-expanded') === 'true';
+  btn.setAttribute('aria-expanded', String(!open));
+  def.hidden = open;
+  if (open || def.dataset.done) return;
+  def.textContent = 'Looking it up…';
+  const text = await definer.define(btn.dataset.word);
+  def.textContent = text || "Sprocket couldn't find a definition for this one.";
+  if (text) def.dataset.done = '1';
+}
+
+function sniff(id) {
+  const h = hoards.find((x) => x.id === id);
+  const found = h && stashWordOnBoard(h);
+  if (!found || wallet.coins < SNIFF_COST || !canPlayIgnoringOverlay()) return;
+  wallet.coins -= SNIFF_COST;
+  saveWallet();
+  closeOverlay();
+  game.selection = [];
+  hint.clock = 0;
+  hint.ids = found.path;
+  bot.glance(tileScreenPoint(game.find(found.path[0])), 1500);
+  mood('excited', 1200);
+  say(undefined, `Sniff sniff… there's a ${h.icon} hiding in the glowing tiles!`, 5000);
+  render();
+}
+const canPlayIgnoringOverlay = () => !intro && !busy && game && !game.over;
+
+// ---------- the shop: avatars, outfits and themes ----------
+let previewN = 0;
+const preview = (look) => robotSVG(look).replace(/rb(Metal|Thrust|Screen)/g, (m) => m + 'p' + (++previewN));
+function itemState(it) {
+  const wearing = it.kind === 'avatar' ? wallet.look.avatar === it.id : it.kind === 'theme' ? wallet.theme === it.id : wallet.look[it.slot] === it.id;
+  if (owns(it.id)) return { label: wearing ? (it.kind === 'outfit' ? 'Take off' : 'Using') : it.kind === 'theme' ? 'Use' : 'Wear', action: 'wear', wearing };
+  if (it.reward) { const h = hoards.find((x) => x.id === it.reward); return { label: h ? `${h.icon} Find ${rewardNeed(h)} in ${h.name}` : 'Locked', locked: true }; }
+  return { label: `🪙 ${fmt(it.price)}`, action: 'buy', short: wallet.coins < it.price };
+}
+const SHOP_TABS = [['avatar', 'Avatars'], ['hat', 'Hats'], ['face', 'Faces'], ['neck', 'Necks'], ['theme', 'Themes']];
+function openShop(tab = 'avatar') {
+  const items = Object.values(ITEMS).filter((i) => (tab === 'avatar' || tab === 'theme' ? i.kind === tab : i.kind === 'outfit' && i.slot === tab));
+  const cards = items.map((it) => {
+    const st = itemState(it);
+    const pic = it.kind === 'theme'
+      ? `<span class="swatch" style="--a:${it.accent};--h:${it.base}"></span>`
+      : `<span class="mini">${preview(it.kind === 'avatar' ? { ...wallet.look, avatar: it.id } : { ...wallet.look, [it.slot]: it.id })}</span>`;
+    return `<div class="shop-item${st.wearing ? ' wearing' : ''}${st.locked ? ' locked' : ''}">
+      ${pic}<b>${esc(it.name)}</b>${it.blurb ? `<span class="small">${esc(it.blurb)}</span>` : ''}
+      <button class="btn ${st.action === 'buy' ? 'primary' : 'ghost'} small-btn" ${st.action && !(st.wearing && it.kind !== 'outfit') ? `data-action="shop-${st.action}" data-id="${it.id}"` : 'disabled'} ${st.short ? 'disabled' : ''}>${esc(st.label)}</button>
+    </div>`;
+  }).join('');
+  openOverlay(`
+    <h2>Shop</h2>
+    <p class="coins-line">🪙 <b>${fmt(wallet.coins)}</b> coins · earn more with long words, stash finds, level-ups and bonus words.</p>
+    <div class="seg" role="tablist">${SHOP_TABS.map(([k, n]) => `<button role="tab" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}" data-action="shop" data-tab="${k}">${n}</button>`).join('')}</div>
+    <div class="shop-grid">${cards}</div>
+    <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`);
+  $('#overlay').dataset.shop = tab;
+}
+function shopAct(kind, id) {
+  const it = ITEMS[id];
+  if (!it) return;
+  if (kind === 'buy') {
+    if (owns(id) || it.reward || wallet.coins < it.price) return;
+    wallet.coins -= it.price;
+    grant(id);
+    sfx.levelUp();
+    journal.track('ui', { k: 'buy' });
+  }
+  if (!owns(id)) return;
+  if (it.kind === 'avatar') wallet.look.avatar = id;
+  else if (it.kind === 'theme') wallet.theme = id;
+  else wallet.look[it.slot] = kind === 'wear' && wallet.look[it.slot] === id ? '' : id; // tap again to take it off
+  saveWallet();
+  dress(wallet.look);
+  setLevelLook(game && $('#game').classList.contains('active') ? game.level : 1);
+  menuBot.react('love', 1400);
+  openShop($('#overlay').dataset.shop || 'avatar');
+}
+
 // ---------- buttons ----------
-const UI_TRACKED = new Set(['stats', 'stashes', 'stash', 'howto', 'pause', 'sound', 'replay-intro', 'restart', 'menu', 'reset-stats']);
+const UI_TRACKED = new Set(['stats', 'stashes', 'stash', 'howto', 'pause', 'sound', 'replay-intro', 'restart', 'menu', 'reset-stats', 'shop', 'log']);
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
@@ -1582,6 +1808,14 @@ document.addEventListener('click', (e) => {
     case 'stats': openStats(); break;
     case 'stashes': openStashes(); break;
     case 'stash': openStashes(btn.dataset.id); break;
+    case 'log': if (game && !game.over) openLog('words'); break;
+    case 'log-stashes': if (game) openLog('stashes'); break;
+    case 'log-stash': openStashes(btn.dataset.id, 'log'); break;
+    case 'define': showDefinition(btn); break;
+    case 'sniff': journal.track('ui', { k: 'sniff' }); sniff(btn.dataset.id); break;
+    case 'shop': openShop(btn.dataset.tab); break;
+    case 'shop-buy': shopAct('buy', btn.dataset.id); break;
+    case 'shop-wear': shopAct('wear', btn.dataset.id); break;
     case 'close': closeOverlay(); break;
     case 'pause': if (game && !game.over) openPause(); break;
     case 'submit': submit(); break;
@@ -1605,6 +1839,7 @@ document.addEventListener('click', (e) => {
         <ul>
           <li>all your stats and records</li>
           <li>every stash you've collected</li>
+          <li>your coins, and everything you've unlocked</li>
           <li>your saved Classic and Action games</li>
           <li>the intro and Sprocket's tips (they'll show again)</li>
         </ul>
@@ -1613,7 +1848,7 @@ document.addEventListener('click', (e) => {
       break;
     case 'reset-all-yes': {
       resetting = true;
-      for (const k of ['stats', 'hoards', 'save.classic', 'save.action', 'games', 'defsSeen']) store.del(k);
+      for (const k of ['stats', 'hoards', 'save.classic', 'save.action', 'games', 'defsSeen', 'wallet']) store.del(k);
       const keep = { sound: settings.sound, reports: settings.reports, board: settings.board };
       store.set('settings', Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined)));
       journal.track('ui', { k: 'reset-all' });
@@ -1642,5 +1877,5 @@ document.addEventListener('click', (e) => {
 refreshMenu();
 
 // Handy for debugging from the console.
-Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot, journal, combo, hint, settings, overdriveFx }) });
+Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot, journal, combo, hint, settings, overdriveFx, wallet, hoardProgress, hoards: () => hoards }) });
 

@@ -1,8 +1,18 @@
 // Sprocket: the resident hover-robot. Original character, drawn inline as SVG.
 // Its face is a screen, so expressions are just different glyphs on that screen.
+// It can wear other avatars and outfits (looks.js); dress() changes every copy at once.
+import { AVATARS, OUTFITS } from './looks.js';
 
-const SVG = `
-<svg viewBox="-8 -10 136 142" class="robot" data-eyes="normal" data-mouth="smile" data-anim="hover" aria-hidden="true">
+// Built for the chosen avatar and outfit (looks.js). The eyes and mouth (.rb-look), chest LEDs
+// and effects are shared by every avatar.
+const outfitArt = (id, slot) => (OUTFITS[id] && OUTFITS[id].slot === slot ? OUTFITS[id].art : '');
+export function robotSVG(look = {}) {
+  const a = AVATARS[look.avatar] || AVATARS.sprocket;
+  const hat = OUTFITS[look.hat];
+  const antenna = a.antenna && !(hat && hat.hideAntenna);
+  const fixed = a.eye ? ` fixed-eye${a.glow ? ' glow-eye' : ''}" style="--eye:${a.eye};--mouth:${a.mouth || a.eye};--pip:${a.pip || '#0c1120'}` : '';
+  return `
+<svg viewBox="-8 -10 136 142" class="robot skin-${look.avatar || 'sprocket'}${fixed}" data-eyes="normal" data-mouth="smile" data-anim="hover" aria-hidden="true">
   <defs>
     <linearGradient id="rbMetal" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#f6f7fd"/><stop offset=".55" stop-color="#d3d8ea"/><stop offset="1" stop-color="#a3abc6"/>
@@ -15,18 +25,11 @@ const SVG = `
     </radialGradient>
   </defs>
   <g class="rb-float">
-    <ellipse class="rb-thrust" cx="60" cy="121" rx="8" ry="11" fill="url(#rbThrust)"/>
+    ${a.thrust ? '<ellipse class="rb-thrust" cx="60" cy="121" rx="8" ry="11" fill="url(#rbThrust)"/>' : ''}
     <g class="rb-body">
-      <g class="rb-arm rb-arm-l">
-        <path d="M42 95 Q29 99 27 110" stroke="#8790b0" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-        <circle cx="27" cy="111" r="5" fill="url(#rbMetal)" stroke="#7a83a4" stroke-width="2"/>
-      </g>
-      <g class="rb-arm rb-arm-r">
-        <path d="M78 95 Q91 99 93 110" stroke="#8790b0" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-        <circle cx="93" cy="111" r="5" fill="url(#rbMetal)" stroke="#7a83a4" stroke-width="2"/>
-      </g>
-      <rect x="40" y="88" width="40" height="27" rx="11" fill="url(#rbMetal)" stroke="#7a83a4" stroke-width="2"/>
-      <rect x="45" y="97" width="30" height="9" rx="4" fill="#141b2e"/>
+      ${a.behind || ''}
+      ${a.body}
+      <rect x="45" y="97" width="30" height="9" rx="4" fill="${a.panel || '#141b2e'}"/>
       <g class="rb-leds">
         <rect x="47.5" y="99.5" width="4" height="4" rx="1.2"/><rect x="53" y="99.5" width="4" height="4" rx="1.2"/>
         <rect x="58.5" y="99.5" width="4" height="4" rx="1.2"/><rect x="64" y="99.5" width="4" height="4" rx="1.2"/>
@@ -34,16 +37,13 @@ const SVG = `
       </g>
     </g>
     <g class="rb-head">
-      <rect x="54" y="80" width="12" height="10" rx="2" fill="#8790b0"/>
-      <g class="rb-antenna">
+      ${a.neck || ''}
+      <g class="rb-antenna"${antenna ? '' : ' style="display:none"'}>
         <path d="M60 22 V9" stroke="#7a83a4" stroke-width="3" stroke-linecap="round"/>
         <circle class="rb-bulb" cx="60" cy="6" r="5.5"/>
       </g>
-      <rect x="5" y="44" width="10" height="18" rx="4" fill="#8790b0"/>
-      <rect x="105" y="44" width="10" height="18" rx="4" fill="#8790b0"/>
-      <rect x="13" y="20" width="94" height="64" rx="21" fill="url(#rbMetal)" stroke="#7a83a4" stroke-width="2.5"/>
-      <rect class="rb-screen" x="22" y="29" width="76" height="46" rx="13" fill="url(#rbScreen)"/>
-      <rect class="rb-glare" x="27" y="32" width="26" height="5" rx="2.5" fill="#fff" opacity=".08"/>
+      ${a.back || ''}
+      ${a.shell}
       <g class="rb-look">
         <g class="e e-normal"><rect class="lid" x="39.5" y="43" width="11" height="16" rx="5.5"/><rect class="lid" x="69.5" y="43" width="11" height="16" rx="5.5"/></g>
         <g class="e e-wide"><circle cx="45" cy="51" r="8.5"/><circle cx="75" cy="51" r="8.5"/><circle class="pip" cx="45" cy="51" r="3"/><circle class="pip" cx="75" cy="51" r="3"/></g>
@@ -64,6 +64,8 @@ const SVG = `
         <path class="m m-frown s" d="M52 69 Q60 63 68 69"/>
         <g class="rb-blush"><rect x="29" y="60" width="8" height="3.4" rx="1.7"/><rect x="83" y="60" width="8" height="3.4" rx="1.7"/></g>
       </g>
+      ${a.front || ''}${a.over || ''}
+      ${outfitArt(look.face, 'face')}
       <rect class="rb-scan" x="22" y="29" width="76" height="4" fill="var(--face)" opacity="0"/>
       <path class="rb-sweat" d="M108 26 Q114 36 108 40 Q102 36 108 26 Z" fill="#8fd8ff"/>
       <text class="rb-fx rb-q" x="100" y="16">?</text>
@@ -71,9 +73,23 @@ const SVG = `
       <g class="rb-fx rb-notes"><text x="100" y="22">♪</text><text x="10" y="18">♫</text></g>
       <g class="rb-fx rb-bolts"><path d="M4 30 L14 40 L8 42 L20 56"/><path d="M116 30 L106 40 L112 42 L100 56"/><path d="M40 4 L48 14 L43 15 L52 24"/><path d="M80 4 L72 14 L77 15 L68 24"/></g>
       <g class="rb-fx rb-zzz"><text x="98" y="24">z</text><text x="105" y="12">z</text><text x="112" y="0">Z</text></g>
+      ${outfitArt(look.hat, 'hat')}
+    </g>
+    ${outfitArt(look.neck, 'neck')}
+    <!-- arms come last, so a wave or a cheer goes in front of the head, never behind it -->
+    <g class="rb-arms">
+      <g class="rb-arm rb-arm-l">
+        <path d="M42 95 Q29 99 27 110" stroke="${a.arm}" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <circle cx="27" cy="111" r="5" fill="${a.hand}" stroke="${a.handLine}" stroke-width="2"/>
+      </g>
+      <g class="rb-arm rb-arm-r">
+        <path d="M78 95 Q91 99 93 110" stroke="${a.arm}" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        <circle cx="93" cy="111" r="5" fill="${a.hand}" stroke="${a.handLine}" stroke-width="2"/>
+      </g>
     </g>
   </g>
 </svg>`;
+}
 
 // eyes / mouth / screen colour / body animation / extra effect
 const MOODS = {
@@ -105,17 +121,27 @@ const MOODS = {
 const IDLE_ACTS = ['wave', 'notes', 'antenna', 'scan', 'peek', 'blink2'];
 const rand = (a, b) => a + Math.random() * (b - a);
 
+// What every robot on screen wears: { avatar, hat, face, neck }.
+let currentLook = {};
+const ALL = new Set();
+export function dress(look) {
+  currentLook = { ...look };
+  for (const r of ALL) {
+    const charge = r.charge;
+    r.build();
+    r.apply(true);
+    if (charge) r.setCharge(charge.v, charge.over);
+  }
+}
+
 export class Robot {
   static count = 0;
   constructor(el, opts = {}) {
     // Gradient ids must be unique per copy, or a copy on a hidden screen breaks the others.
-    const uid = 'r' + (++Robot.count);
-    el.innerHTML = SVG.replace(/rb(Metal|Thrust|Screen)/g, (m) => m + uid);
+    this.uid = 'r' + (++Robot.count);
     this.el = el;
-    this.svg = el.querySelector('svg');
-    this.lookEl = this.svg.querySelector('.rb-look');
-    this.headEl = this.svg.querySelector('.rb-head');
-    this.leds = [...this.svg.querySelectorAll('.rb-leds rect')];
+    this.build();
+    ALL.add(this);
     this.base = 'idle';
     this.temp = null;
     this.tempUntil = 0;
@@ -135,6 +161,16 @@ export class Robot {
     this.onWake = opts.onWake || (() => {});
     this.setHype(this.hype);
     this.apply();
+  }
+
+  // Draw (or redraw, after a change of clothes) the SVG.
+  build() {
+    this.el.innerHTML = robotSVG(currentLook).replace(/rb(Metal|Thrust|Screen)/g, (m) => m + this.uid);
+    this.svg = this.el.querySelector('svg');
+    this.lookEl = this.svg.querySelector('.rb-look');
+    this.headEl = this.svg.querySelector('.rb-head');
+    this.leds = [...this.svg.querySelectorAll('.rb-leds rect')];
+    this.chargeKey = this.lookKey = this.shown = '';
   }
 
   // ----- moods -----
@@ -179,6 +215,7 @@ export class Robot {
 
   // ----- battery (chest LEDs): the combo meter, 0-100 -----
   setCharge(v, over = false) {
+    this.charge = { v, over };
     const lit = over ? 5 : Math.ceil(Math.max(0, Math.min(100, v)) / 20 - 0.05);
     const key = lit + (over ? '!' : '');
     if (key === this.chargeKey) return;
@@ -219,10 +256,10 @@ export class Robot {
 
   tick(now) {
     if (!this.el.offsetParent) return; // hidden screen
-    // boredom
+    // boredom: bored after 20s with nothing happening, asleep after 45s
     if (this.allowBored && this.canBeBored()) {
       const idle = now - this.lastActive;
-      const lvl = idle > 32000 ? 2 : idle > 13000 ? 1 : 0;
+      const lvl = idle > 45000 ? 2 : idle > 20000 ? 1 : 0;
       if (lvl > this.boredLevel) { this.boredLevel = lvl; this.onBored(lvl); }
     } else this.boredLevel = 0;
     this.setHype(this.hype + (35 - this.hype) * 0.0015); // drift back to neutral

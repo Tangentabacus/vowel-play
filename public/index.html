@@ -37,7 +37,10 @@
       </div>
       <p class="tagline">A word game with a little shock value.</p>
       <button class="menu-mascot mascot" aria-label="Say hi to Sprocket"></button>
-      <button class="btn ghost board-btn" data-action="board" data-tip="See this week's top scores" hidden>🏆 This week's leaderboard</button>
+      <div class="menu-top">
+        <button class="btn ghost board-btn" data-action="board" data-tip="See this week's top scores" hidden>🏆 Leaderboard</button>
+        <button class="btn ghost shop-btn" data-action="shop" data-tip="Spend coins on characters, outfits and themes">🪙 <b id="menuCoins">0</b> · Shop</button>
+      </div>
       <div class="menu-buttons">
         <button class="btn primary" data-action="continue-classic" hidden>Continue Classic</button>
         <button class="btn primary" data-action="new-classic" data-tip="Take your time: sparks move once per word">Classic <small>untimed, turn by turn</small></button>
@@ -64,7 +67,10 @@
       </button>
       <div class="mode-label" id="modeLabel">Classic</div>
       <button class="rank-chip" id="rankChip" data-action="board" data-tip="Your place on this week's leaderboard" aria-label="This week's leaderboard" hidden></button>
-      <div class="score-wrap" data-tip="Your score this game"><span class="score-label">Score</span><span id="score" aria-live="off">0</span></div>
+      <div class="score-wrap" data-tip="Your score this game, and your best ever in this mode"><span class="score-label">Score</span><span id="score" aria-live="off">0</span><span class="best-line" id="bestLine" hidden>Best <b id="bestScore">0</b></span></div>
+      <button class="icon-btn" data-action="log" data-tip="Your words this game, and your stashes" aria-label="Your words and stashes">
+        <svg viewBox="0 0 24 24"><path d="M3.5 5.5h6a2.5 2.5 0 0 1 2.5 2.5v11a2 2 0 0 0-2-2H3.5z"/><path d="M20.5 5.5h-6A2.5 2.5 0 0 0 12 8v11a2 2 0 0 1 2-2h6.5z"/></svg>
+      </button>
       <button class="icon-btn" data-action="sound" data-tip="Sound on or off" aria-label="Toggle sound">
         <svg viewBox="0 0 24 24" class="snd-on"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
         <svg viewBox="0 0 24 24" class="snd-off"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>

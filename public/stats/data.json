@@ -357,7 +357,12 @@
   "menu": 4.3,
   "reset-stats": 4.3,
   "reset-all": 0,
-  "telemetry-toggle": 0
+  "telemetry-toggle": 0,
+  "shop": 0,
+  "log": 0,
+  "sniff": 0,
+  "buy": 0,
+  "reward": 0
  },
  "audience": {
   "device": {

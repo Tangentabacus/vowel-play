@@ -3362,6 +3362,8 @@ airdropped
 airdropping
 airdrops
 aired
+airedale
+airedales
 airer
 airers
 airest
@@ -3544,6 +3546,8 @@ akin
 akinesia
 akinesias
 akinetic
+akita
+akitas
 akrasia
 akrasias
 akratic
@@ -15078,8 +15082,10 @@ benevolent
 benevolently
 benevolentness
 benga
+bengal
 bengaline
 bengalines
+bengals
 beni
 benight
 benighted
@@ -15285,6 +15291,7 @@ bermes
 berming
 berms
 bermudas
+bernese
 bernicle
 bernicles
 berob
@@ -15906,6 +15913,8 @@ biceps
 bicepses
 bices
 bichir
+bichon
+bichons
 bichromate
 bichromated
 bichromates
@@ -16884,6 +16893,8 @@ birles
 birling
 birlings
 birls
+birman
+birmans
 biro
 biros
 birr
@@ -22085,6 +22096,7 @@ burlinesses
 burling
 burls
 burly
+burmese
 burn
 burnable
 burnables
@@ -22125,6 +22137,7 @@ burpees
 burping
 burps
 burr
+burrata
 burred
 burrer
 burrers
@@ -23525,6 +23538,7 @@ camellike
 camelopard
 camelopards
 camels
+camembert
 cameo
 cameoed
 cameoing
@@ -48704,6 +48718,8 @@ dobbin
 dobbins
 dobby
 dobe
+doberman
+dobermans
 dobes
 dobie
 dobies
@@ -52199,6 +52215,7 @@ eczematous
 edacious
 edacities
 edacity
+edam
 edamame
 edamames
 edaphic
@@ -53688,6 +53705,7 @@ emma
 emmas
 emmenagogue
 emmenagogues
+emmental
 emmer
 emmers
 emmet
@@ -65630,6 +65648,8 @@ frena
 french
 frenched
 frenches
+frenchie
+frenchies
 frenchification
 frenchified
 frenchifies
@@ -70639,6 +70659,8 @@ goldbugs
 goldcrest
 goldcrests
 golden
+goldendoodle
+goldendoodles
 goldener
 goldenest
 goldeneye
@@ -70965,6 +70987,7 @@ gorgonized
 gorgonizes
 gorgonizing
 gorgons
+gorgonzola
 gorhen
 gorhens
 gori
@@ -71072,6 +71095,7 @@ gotta
 gotten
 gouache
 gouaches
+gouda
 gouge
 gouged
 gouger
@@ -73967,6 +73991,7 @@ halloos
 hallos
 hallot
 halloth
+halloumi
 hallow
 hallowed
 hallower
@@ -75040,6 +75065,7 @@ hauter
 hautest
 hauteur
 hauteurs
+havanese
 havarti
 havartis
 havdalah
@@ -77054,6 +77080,8 @@ hilts
 hilum
 hilus
 him
+himalayan
+himalayans
 himatia
 himation
 himations
@@ -98090,6 +98118,7 @@ maltase
 maltases
 malted
 malteds
+maltese
 maltha
 malthas
 maltier
@@ -98250,6 +98279,7 @@ manatees
 manatoid
 manats
 manche
+manchego
 manches
 manchet
 manchets
@@ -98667,6 +98697,7 @@ manuscripts
 manward
 manwards
 manwise
+manx
 many
 manyfold
 manyplies
@@ -122593,6 +122624,7 @@ pekepoo
 pekepoos
 pekes
 pekin
+pekingese
 pekins
 pekoe
 pekoes
@@ -123811,6 +123843,8 @@ persevered
 perseveres
 persevering
 perseveringly
+persian
+persians
 persiflage
 persiflages
 persimmon
@@ -126491,6 +126525,8 @@ pitapatting
 pitas
 pitaya
 pitayas
+pitbull
+pitbulls
 pitch
 pitchblende
 pitchblendes
@@ -128709,6 +128745,8 @@ pomegranate
 pomegranates
 pomelo
 pomelos
+pomeranian
+pomeranians
 pomes
 pomfret
 pomfrets
@@ -136107,6 +136145,7 @@ query
 querying
 quesadilla
 quesadillas
+queso
 quest
 quested
 quester
@@ -136929,6 +136968,8 @@ ragamuffins
 ragas
 ragbag
 ragbags
+ragdoll
+ragdolls
 rage
 raged
 ragee
@@ -163477,6 +163518,7 @@ stiltedly
 stiltedness
 stiltednesses
 stilting
+stilton
 stilts
 stilty
 stim
@@ -189655,6 +189697,8 @@ westernizing
 westernmost
 westerns
 westers
+westie
+westies
 westing
 westings
 westmost
@@ -193013,6 +193057,8 @@ yore
 yores
 york
 yorker
+yorkie
+yorkies
 yorks
 yorp
 yorps

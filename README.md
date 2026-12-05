@@ -17,7 +17,9 @@ Sparks are always vowels and drop into random columns. The drop rate starts low 
 - 194k-word curated dictionary, rebuilt weekly from open word lists
 - Gem tiles: Mint ● (5 letters), Amber ▲ (6), Cobalt ◆ (7), Prism ★ (8+), which stack multipliers and survive several surges
 - Bonus Word with escalating rewards
-- **Stashes**: 16 themed word collections that unlock and fill in across games
+- **Stashes**: 31 themed word collections (dog breeds, foods, sports and more) that fill in across games: +50 a new word, +250 every 10, +2,000 for a full one, and a reward (an outfit or theme) at 20 found
+- **Coins and the Shop**: coins from long words, stash finds, level-ups and bonus words buy avatars (Biscuit the dog, Mittens the cat, Boo, Ember the dragon, Zib the alien, Bamboo the panda), outfits and themes. Kept on the device only; never part of the score (`public/js/looks.js`)
+- **In a game**: the book button lists every word you made (tap one for its meaning) and your stashes, with a coin-powered Sniff that points out a stash word on the board
 - Sprocket the robot: watches the board, reacts to how well you play (chest LEDs are its hype meter), gets bored and dozes off if you leave it hanging, and panics when a spark reaches the bottom. Tap it to reshuffle the board (sparks rush in)
 - Big, high-contrast tiles: every letter is at least 4.5:1 against its tile, and special tiles carry a shape marker (● ▲ ◆ ★ ⚡) so colour is never the only cue
 - Works on iPhone (portrait and landscape; add to Home Screen for full-screen play), Android and desktop

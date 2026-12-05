@@ -37,6 +37,8 @@ export const GEMS = {
   prism:  { mult: 3,    hp: 5, name: 'Prism',  minLen: 8 },
 };
 
+// Stashes: +50 a new word, +250 every 10 found, +2,000 for finishing one.
+export const STASH_STEP = 10, STASH_STEP_POINTS = 250;
 const LEN_MULT = { 3: 1, 4: 1.25, 5: 1.6, 6: 2, 7: 2.5, 8: 3, 9: 3.75, 10: 4.5 };
 export const lengthMult = (n) => (n <= 3 ? 1 : n <= 10 ? LEN_MULT[n] : 4.5 + (n - 10));
 export const levelTarget = (lvl) => 350 + 250 * lvl;
@@ -307,6 +309,12 @@ export class Game {
       points += 50;
       result.extras.push({ label: `${h.icon} ${h.name}`, points: 50 });
       if (firstFind) this.emit('stashUnlocked', h);
+      // every 10 found (short of finishing it) pays a little extra
+      if (found.length % STASH_STEP === 0 && found.length < h.words.length) {
+        points += STASH_STEP_POINTS;
+        result.extras.push({ label: `${h.icon} ${found.length} found!`, points: STASH_STEP_POINTS });
+        this.emit('stashMilestone', { stash: h, n: found.length });
+      }
       if (found.length === h.words.length) {
         points += 2000;
         result.extras.push({ label: `${h.name} complete!`, points: 2000 });

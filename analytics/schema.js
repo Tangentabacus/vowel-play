@@ -12,7 +12,7 @@
 export const LEN = ['3', '4', '5', '6', '7', '8', '9', '10']; // '10' means 10 or more letters
 export const GEM = ['mint', 'amber', 'cobalt', 'prism'];
 export const INPUT = ['tap', 'drag', 'type'];
-export const UI = ['stats', 'stashes', 'stash', 'howto', 'pause', 'sound', 'replay-intro', 'restart', 'menu', 'reset-stats', 'reset-all', 'telemetry-toggle'];
+export const UI = ['stats', 'stashes', 'stash', 'howto', 'pause', 'sound', 'replay-intro', 'restart', 'menu', 'reset-stats', 'reset-all', 'telemetry-toggle', 'shop', 'log', 'sniff', 'buy', 'reward'];
 export const ENDS = ['open', 'zapped', 'quit', 'restart'];
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
