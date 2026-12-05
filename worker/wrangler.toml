@@ -1,0 +1,18 @@
+# The play-data collector: a Cloudflare Worker with a D1 database (both free tier).
+# Setup is in README.md under "Play data and public stats".
+name = "vowel-play-stats"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Sites allowed to send play data (plus localhost for testing).
+[vars]
+ALLOWED_ORIGINS = "https://tangentabacus.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "vowel-play-stats"
+database_id = "REPLACE_WITH_DATABASE_ID"
+
+# Once a day: drop rows the repo already has a copy of (older than 120 days).
+[triggers]
+crons = ["41 3 * * *"]

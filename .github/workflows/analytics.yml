@@ -1,0 +1,45 @@
+# Copies play data from the collector (worker/) into analytics/log/ and rebuilds the public stats
+# page at /stats/. Needs two repository secrets: STATS_URL (the worker's address) and STATS_TOKEN
+# (its EXPORT_TOKEN). Without them it just rebuilds the page from the log already in the repo.
+name: Play data
+
+on:
+  schedule:
+    - cron: "11 */6 * * *" # every 6 hours
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: play-data
+  cancel-in-progress: false
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pull the latest play data
+        env:
+          STATS_URL: ${{ secrets.STATS_URL }}
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
+        run: node tools/pull-analytics.mjs
+      - name: Build the stats page
+        run: node tools/build-stats.mjs
+      - name: Commit and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "vowel-play-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add analytics public/stats
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git commit -m "Update play data and stats"
+          git push
+          # A push made with GITHUB_TOKEN doesn't trigger other workflows, so ask the deploy to run.
+          gh workflow run deploy.yml --ref main

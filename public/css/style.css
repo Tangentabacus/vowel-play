@@ -667,11 +667,10 @@ body.intro .controls { opacity: .12; pointer-events: none; transition: opacity .
 #bg.levelup .bg-level { animation: bgLevel 2.4s ease-out; }
 @keyframes bgLevel { 0% { opacity: 0; transform: scale(.8); } 25% { opacity: .09; } 100% { opacity: 0; transform: scale(1.08); } }
 
-/* ---------- field reports ---------- */
+/* ---------- play data (Stats panel) ---------- */
 .panel a { color: #b9a8ff; }
 .report-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
 .report-row .btn { padding: 8px 14px; font-size: 14px; flex-direction: row; gap: 6px; }
-.report-pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.45 ui-monospace, Consolas, monospace; background: hsl(var(--hue) 30% 8%); border: 1px solid var(--line); border-radius: 12px; padding: 12px; max-height: 50vh; overflow: auto; }
 .credits a { color: inherit; pointer-events: auto; text-decoration: underline; text-underline-offset: 2px; }
 
 /* a spark dropping into its column: falls in, lands with a crackle */

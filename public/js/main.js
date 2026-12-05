@@ -4,7 +4,7 @@ import { store, freshStats } from './store.js';
 import { Sfx } from './audio.js';
 import { QUIPS } from './quips.js';
 import { Robot } from './robot.js';
-import { Journal, reportRepo } from './journal.js';
+import { Journal } from './journal.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -43,7 +43,7 @@ function levelUpBg(level) {
 const sfx = new Sfx();
 const settings = store.get('settings', { sound: true });
 const journal = new Journal(settings);
-journal.sessionStart();
+journal.sessionStart({ saved: !!(store.get('save.classic', null) || store.get('save.action', null)) });
 let inputMode = 'tap'; // how the current word is being built: tap, drag or type
 sfx.enabled = settings.sound;
 document.body.classList.toggle('muted', !settings.sound);
@@ -352,7 +352,7 @@ function screenCenter(c, r) {
 }
 
 // ---------- game lifecycle ----------
-async function startGame(mode, resume) {
+async function startGame(mode, resume, why) {
   await ready;
   if (!dict.list) return;
   if (!resume && !settings.introSeen) await runIntro();
@@ -361,7 +361,7 @@ async function startGame(mode, resume) {
   game = new Game(mode, dict, hoards, hoardProgress);
   const saved = resume ? store.get('save.' + mode, null) : null;
   if (saved) game.load(saved); else { game.start(); store.del('save.' + mode); }
-  journal.track(saved ? 'resume' : 'start', { mode });
+  journal.track(saved ? 'resume' : 'start', { mode, why });
   game.listener = onGameEvent;
   if (!stats.firstPlayed) stats.firstPlayed = new Date().toISOString().slice(0, 10);
   closeOverlay();
@@ -560,6 +560,7 @@ function onIntroSkip(e) {
 }
 
 async function runIntro() {
+  const introT0 = performance.now();
   intro = { skipped: false, waiters: new Set() };
   closeOverlay();
   show('game');
@@ -606,7 +607,7 @@ async function runIntro() {
   settings.introSeen = true;
   store.set('settings', settings);
   window.__introEnd = skipped ? Date.now() : 0;
-  journal.track('intro', { how: skipped ? 'skipped' : 'watched' });
+  journal.track('intro', { how: skipped ? 'skipped' : 'watched', sec: (performance.now() - introT0) / 1000 });
   game = null;
   return skipped;
 }
@@ -816,7 +817,7 @@ function endGame() {
   bot.setBase('sad');
   say('over');
   render();
-  journal.track('zapped', { mode: game.mode, level: game.level, score: game.score });
+  journal.track('zapped', { mode: game.mode, level: game.level, score: game.score, sparks: game.sparks().length });
   const m = stats[game.mode];
   const records = [];
   m.played++;
@@ -936,7 +937,7 @@ function loop(ts) {
   bot.allowBored = canPlay();
   bot.tick(ts);
   menuBot.tick(ts);
-  journal.tick(dt, canPlay() && !paused, playState());
+  journal.tick(dt, canPlay() && !paused);
   if (!game || game.mode !== 'action' || game.over || paused || !canPlay()) return;
   const changed = game.tick(dt);
   if (game.over) return;
@@ -955,15 +956,14 @@ requestAnimationFrame(loop);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { save(); if (game?.mode === 'action' && canPlay()) openPause(); }
 });
-window.addEventListener('pagehide', () => { save(); journal.stop(playState()); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) journal.stop(playState()); });
-window.addEventListener('error', (e) => journal.track('error', { msg: (e.message || '') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '') }));
-
-// Where the player is right now, for the journal's "last stopped at".
-function playState() {
-  if (!game || intro || !$('#game').classList.contains('active')) return { mode: 'menu' };
-  return { mode: game.mode, lvl: game.level, words: game.words.length, over: !!game.over };
-}
+window.addEventListener('pagehide', () => { save(); journal.stop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) journal.stop(); });
+window.addEventListener('error', (e) => journal.track('error', { msg: e.message, where: e.filename ? e.filename.split('/').pop() + ':' + e.lineno : '' }));
+window.addEventListener('unhandledrejection', (e) => {
+  const r = e.reason;
+  const at = /([a-z]{2,12}\.js):(\d+)/.exec((r && r.stack) || '');
+  journal.track('error', { msg: 'unhandled: ' + ((r && r.message) || String(r)), where: at ? at[0] : '' });
+});
 window.addEventListener('resize', () => requestAnimationFrame(layout));
 
 // ---------- overlays ----------
@@ -1071,15 +1071,10 @@ function openStats() {
       <div class="stat"><span>Stashes done</span><b>${s.stashesDone} / ${hoards.length}</b></div>
       <div class="stat"><span>Reshuffles</span><b>${s.scrambles}</b></div>
     </div>
-    <h3>Field reports</h3>
-    <p class="small">Vowel Play keeps an anonymous play journal in this browser: sessions, play time, how far games get and how they end, and word lengths (never the words). No names, nothing that identifies you, and nothing leaves unless you send it. A report opens as a public GitHub issue you can read before submitting. <a href="stats/" target="_blank" rel="noopener">See what players have learned</a>.</p>
+    <h3>Play data</h3>
+    <p class="small">To learn what's working, Vowel Play sends anonymous play data: how far games get and how they end, play time, word lengths (never the words), device type and errors. A random id stands in for you: no names, accounts, cookies or IP addresses. <a href="stats/" target="_blank" rel="noopener">See what it shows</a>.</p>
     <div class="report-row">
-      <button class="btn ghost" data-action="report-toggle">Journal: <b>${journal.on ? 'On' : 'Off'}</b></button>
-      <span class="small">${journal.on ? esc(journal.summary()) : 'Off: nothing is recorded'}</span>
-    </div>
-    <div class="btns">
-      <button class="btn" data-action="report-send" ${journal.on ? '' : 'disabled'}>📨 Send a field report</button>
-      <button class="btn ghost" data-action="report-view" ${journal.on ? '' : 'disabled'}>What's in it?</button>
+      <button class="btn ghost" data-action="telemetry-toggle">Share play data: <b>${journal.on ? 'On' : 'Off'}</b></button>
     </div>
     <div class="btns"><button class="btn ghost" data-action="reset-stats">Reset stats</button><button class="btn primary" data-action="close">Done</button></div>`);
 }
@@ -1115,11 +1110,13 @@ function openStashes(focus) {
 }
 
 // ---------- buttons ----------
+const UI_TRACKED = new Set(['stats', 'stashes', 'stash', 'howto', 'pause', 'sound', 'replay-intro', 'restart', 'menu', 'reset-stats']);
 document.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   sfx.ensure();
   const a = btn.dataset.action;
+  if (UI_TRACKED.has(a)) journal.track('ui', { k: a });
   switch (a) {
     case 'new-classic': startGame('classic', false); break;
     case 'new-action': startGame('action', false); break;
@@ -1144,31 +1141,16 @@ document.addEventListener('click', (e) => {
     case 'clear': clearSelection(); break;
     case 'scramble': scramble(); break;
     case 'menu': save(); closeOverlay(); show('menu'); break;
-    case 'restart': if (confirm('Abandon this game and start over?')) startGame(game.mode, false); break;
+    case 'restart': if (confirm('Abandon this game and start over?')) startGame(game.mode, false, 'restart'); break;
     case 'reset-stats':
       if (confirm('Reset all stats? Stash progress is kept.')) { Object.assign(stats, freshStats()); save(); openStats(); }
       break;
-    case 'report-toggle':
-      settings.reports = !journal.on;
+    case 'telemetry-toggle':
+      if (journal.on) { journal.track('ui', { k: a }); journal.stop(); settings.reports = false; journal.clear(); }
+      else { settings.reports = true; journal.sessionStart(); journal.track('ui', { k: a }); }
       store.set('settings', settings);
-      if (journal.on) journal.save(); else store.del('journal');
-      if (!journal.on) journal.load();
       openStats();
       break;
-    case 'report-send': {
-      if (!journal.on) break;
-      const { title, body } = journal.report(playState());
-      journal.J.reports++; journal.save();
-      window.open(`https://github.com/${reportRepo()}/issues/new?template=field-report.md&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`, '_blank', 'noopener');
-      openStats();
-      break;
-    }
-    case 'report-view': {
-      const { body } = journal.report(playState());
-      openOverlay(`<h2>What a field report contains</h2><p class="small">Nothing is sent unless you press Send and then Submit on GitHub.</p><pre class="report-pre">${esc(body)}</pre>
-        <div class="btns"><button class="btn ghost" data-action="stats">Back</button><button class="btn primary" data-action="report-send">📨 Send it</button></div>`);
-      break;
-    }
     case 'sound':
       settings.sound = !settings.sound;
       sfx.enabled = settings.sound;
@@ -1181,5 +1163,5 @@ document.addEventListener('click', (e) => {
 refreshMenu();
 
 // Handy for debugging from the console.
-Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot }) });
+Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot, journal }) });
 

@@ -1,46 +1,75 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vowel Play · what players have learned</title>
+<title>Vowel Play · how it's being played</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <style>
   :root{--bg:#120f1c; --panel:#1b1629; --line:#2e2742; --text:#efeafb; --dim:#9d94b8; --accent:#8d6bff; --good:#2fd6a6; --volt:#ffe45c;}
   *{box-sizing:border-box} body{margin:0; background:radial-gradient(60% 40% at 80% 0%, #2a1f4a, transparent 70%), var(--bg); color:var(--text); font:14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; min-height:100vh;}
-  main{max-width:1000px; margin:0 auto; padding:28px 18px 60px;}
+  main{max-width:1040px; margin:0 auto; padding:28px 18px 60px;}
   h1{margin:0 0 4px; font-size:28px; letter-spacing:.01em;} h1 span{color:var(--volt);}
   h2{font-size:13px; text-transform:uppercase; letter-spacing:.1em; color:var(--dim); margin:26px 0 10px; border-bottom:1px solid var(--line); padding-bottom:6px;}
-  .sub{color:var(--dim); margin:0 0 18px;} a{color:#b9a8ff;}
+  .sub{color:var(--dim); margin:0 0 18px;} a{color:#b9a8ff;} .dim{color:var(--dim);}
   .tiles{display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px;}
   .tile{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px;}
-  .tile .n{font-size:26px; font-weight:800;} .tile .l{color:var(--dim); font-size:12px;}
-  .cols{display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:4px 22px;}
+  .tile .n{font-size:26px; font-weight:800; font-variant-numeric:tabular-nums;} .tile .l{color:var(--dim); font-size:12px;}
+  .cols{display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:4px 26px;}
   .bars{display:flex; flex-direction:column; gap:5px;}
-  .bar{display:grid; grid-template-columns:160px 1fr 56px; gap:8px; align-items:center; font-size:13px;}
+  .bar{display:grid; grid-template-columns:170px 1fr 60px; gap:8px; align-items:center; font-size:13px;}
   .bar .k{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .bar .track{background:#241d36; border-radius:99px; height:12px; overflow:hidden;}
   .bar .fill{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg, var(--accent), var(--good));}
   .bar .v{color:var(--dim); text-align:right; font-variant-numeric:tabular-nums;}
   .none, .note{color:var(--dim); font-style:italic; margin:4px 0 8px;}
+  .facts{margin:0; padding-left:18px;} .facts li{margin:3px 0;}
+  table{width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums;}
+  th{color:var(--dim); font-weight:600; text-align:left; padding:4px 6px; border-bottom:1px solid var(--line);} td{padding:4px 6px; border-bottom:1px solid #231d33;}
+  .chart{width:100%; height:auto; display:block;} .key{display:inline-block; width:10px; height:10px; border-radius:3px; margin:0 4px 0 10px; vertical-align:-1px;}
+  .wide{grid-column:1/-1;}
 </style></head><body><main>
-<h1>What players have <span>learned</span></h1>
-<p class="sub">Built from anonymous field reports sent from inside <a href="../">Vowel Play</a> (Stats → Send a field report). Each player counts once, by their latest report. No words are ever sent, only their lengths. Updated 2026-12-04.</p>
+<h1>How Vowel Play is <span>being played</span></h1>
+<p class="sub">Anonymous play data sent by <a href="../">the game</a> on its own: a random id per device, no names, accounts or IP addresses, and never the words people make (only their lengths). Players can switch it off in Stats. Data through 2026-12-04.</p>
 <div class="tiles">
-<div class="tile"><div class="n">0</div><div class="l">players who sent a report</div></div><div class="tile"><div class="n">0</div><div class="l">hours played, all told</div></div><div class="tile"><div class="n">0</div><div class="l">median minutes per player</div></div>
-<div class="tile"><div class="n">0</div><div class="l">median session, minutes</div></div><div class="tile"><div class="n">0</div><div class="l">median sessions per player</div></div><div class="tile"><div class="n">0</div><div class="l">came back on another day</div></div>
-<div class="tile"><div class="n">0</div><div class="l">words made</div></div><div class="tile"><div class="n">0</div><div class="l">average word length</div></div><div class="tile"><div class="n">0</div><div class="l">rejected tries per 100 words</div></div>
+<div class="tile"><div class="n">0</div><div class="l">players, all time</div></div><div class="tile"><div class="n">0</div><div class="l">new in the last 7 days</div></div><div class="tile"><div class="n">0</div><div class="l">played on the latest day</div></div>
+<div class="tile"><div class="n">0</div><div class="l">played in the last 7 days</div></div><div class="tile"><div class="n">0</div><div class="l">played in the last 30 days</div></div><div class="tile"><div class="n">0</div><div class="l">hours played</div></div>
+<div class="tile"><div class="n">0</div><div class="l">visits</div></div><div class="tile"><div class="n">—</div><div class="l">median visit, minutes</div></div><div class="tile"><div class="n">—</div><div class="l">median visits per player</div></div>
+<div class="tile"><div class="n">0</div><div class="l">games</div></div><div class="tile"><div class="n">0</div><div class="l">words made</div></div><div class="tile"><div class="n">—</div><div class="l">median minutes played per player</div></div>
 </div>
 <div class="cols">
-  <section><h2>How far players get</h2><p class="note">Best level each player reached.</p><p class="none">No reports yet.</p></section>
-  <section><h2>Where play last stopped</h2><p class="note">Where each player was when they last closed the game.</p><p class="none">No reports yet.</p></section>
-  <section><h2>Modes</h2><p class="note">Games started. Median level reached: Classic —, Action —.</p><p class="none">No reports yet.</p></section>
-  <section><h2>How games end</h2><p class="none">No reports yet.</p></section>
-  <section><h2>Word lengths</h2><p class="none">No reports yet.</p></section>
-  <section><h2>How words get made</h2><p class="note">Share of words, by input.</p><p class="none">No reports yet.</p></section>
-  <section><h2>Sparks</h2><p class="none">No reports yet.</p></section>
-  <section><h2>Gems earned</h2><p class="none">No reports yet.</p></section>
-  <section><h2>Time to each milestone</h2><p class="note">Median minutes of play before it first happened.</p><p class="none">No reports yet.</p></section>
-  <section><h2>The first-play intro</h2><p class="none">No reports yet.</p></section>
-  <section><h2>Devices</h2><p class="none">No reports yet.</p><p class="note">0 installed to a home screen · 0 play with sound off.</p></section>
-  <section><h2>Errors players hit</h2><p class="note">0 in total. Shown by where in the code they happened.</p><p class="none">No reports yet.</p></section>
+  <section class="wide"><h2>Players per day</h2><svg class="chart" viewBox="0 0 600 140" role="img" aria-label="Players per day, last 30 days">
+<text x="0" y="12" fill="#9d94b8" font-size="11">1</text><text x="0" y="126" fill="#9d94b8" font-size="11">0</text>
+<g><title>2026-11-05: 0 players, 0 new</title><rect x="19" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="19" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-06: 0 players, 0 new</title><rect x="38.4" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="38.4" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-07: 0 players, 0 new</title><rect x="57.8" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="57.8" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-08: 0 players, 0 new</title><rect x="77.19999999999999" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="77.19999999999999" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-09: 0 players, 0 new</title><rect x="96.6" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="96.6" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-10: 0 players, 0 new</title><rect x="116" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="116" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-11: 0 players, 0 new</title><rect x="135.39999999999998" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="135.39999999999998" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-12: 0 players, 0 new</title><rect x="154.79999999999998" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="154.79999999999998" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-13: 0 players, 0 new</title><rect x="174.2" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="174.2" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-14: 0 players, 0 new</title><rect x="193.6" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="193.6" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-15: 0 players, 0 new</title><rect x="213" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="213" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-16: 0 players, 0 new</title><rect x="232.39999999999998" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="232.39999999999998" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-17: 0 players, 0 new</title><rect x="251.79999999999998" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="251.79999999999998" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-18: 0 players, 0 new</title><rect x="271.2" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="271.2" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-19: 0 players, 0 new</title><rect x="290.59999999999997" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="290.59999999999997" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-20: 0 players, 0 new</title><rect x="310" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="310" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-21: 0 players, 0 new</title><rect x="329.4" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="329.4" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-22: 0 players, 0 new</title><rect x="348.79999999999995" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="348.79999999999995" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-23: 0 players, 0 new</title><rect x="368.2" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="368.2" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-24: 0 players, 0 new</title><rect x="387.59999999999997" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="387.59999999999997" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-25: 0 players, 0 new</title><rect x="407" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="407" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-26: 0 players, 0 new</title><rect x="426.4" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="426.4" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-27: 0 players, 0 new</title><rect x="445.79999999999995" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="445.79999999999995" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-28: 0 players, 0 new</title><rect x="465.2" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="465.2" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-29: 0 players, 0 new</title><rect x="484.59999999999997" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="484.59999999999997" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-11-30: 0 players, 0 new</title><rect x="503.99999999999994" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="503.99999999999994" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-12-01: 0 players, 0 new</title><rect x="523.4" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="523.4" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-12-02: 0 players, 0 new</title><rect x="542.8" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="542.8" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-12-03: 0 players, 0 new</title><rect x="562.1999999999999" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="562.1999999999999" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><g><title>2026-12-04: 0 players, 0 new</title><rect x="581.5999999999999" y="126" width="17.4" height="0" rx="2" fill="#8d6bff"/><rect x="581.5999999999999" y="126" width="17.4" height="0" rx="2" fill="#2fd6a6"/></g><text x="18" y="139" fill="#9d94b8" font-size="11">11-05</text><text x="600" y="139" fill="#9d94b8" font-size="11" text-anchor="end">12-04</text></svg>
+<p class="note"><span class="key" style="background:#8d6bff"></span>players that day <span class="key" style="background:#2fd6a6"></span>of them, new</p></section>
+  <section><h2>From first visit to hooked</h2><p class="note">Share of all players who got this far.</p><p class="none">Nothing yet.</p></section>
+  <section><h2>Coming back</h2><ul class="facts">
+    <li>— came back on a later day</li>
+    <li>— played again a week or more after their first visit</li>
+    <li>— played again a month or more after their first visit</li></ul>
+    <p class="note">Each counts only players whose first visit was long enough ago. A player who clears their browser data, or plays on a second device, counts as new.</p></section>
+  <section class="wide"><h2>Modes</h2><table><thead><tr><th>mode</th><th>games</th><th>players</th><th>median level</th><th>median minutes</th><th>median words</th><th>ended by a zap</th></tr></thead><tbody><tr><td>Classic</td><td>0</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td></tr><tr><td>Action</td><td>0</td><td>0</td><td>—</td><td>—</td><td>—</td><td>—</td></tr></tbody></table><p class="note">Levels, minutes and words are for finished games.</p></section>
+  <section><h2>Level games reach</h2><p class="note">Finished games, by the level they got to.</p><p class="none">Nothing yet.</p></section>
+  <section><h2>Where sparks win</h2><p class="note">The level each zap happened on.</p><p class="none">Nothing yet.</p></section>
+  <section><h2>How games end</h2><p class="none">Nothing yet.</p></section>
+  <section><h2>Pace</h2><p class="none">Nothing yet.</p></section>
+  <section><h2>Word lengths</h2><p class="note">Average — letters · — rejected tries per 100 words · median — words a minute.</p><p class="none">Nothing yet.</p></section>
+  <section><h2>How words get made</h2><p class="none">Nothing yet.</p></section>
+  <section><h2>Sparks</h2><ul class="facts">
+    <li>0 appeared, 0 grounded in a word (—)</li>
+    <li>Median per game: — appeared, — grounded</li>
+    <li>Median reshuffles per game: —</li></ul></section>
+  <section><h2>Gems and extras</h2><p class="none">Nothing yet.</p><p class="none">Nothing yet.</p>
+    <p class="note">— of games found a Bonus Word · median — stashes unlocked per game.</p></section>
+  <section><h2>The first-play intro</h2><ul class="facts">
+    <li>Shown 0 times: 0 watched, 0 skipped</li>
+    <li>Went on to make a word: — of watchers, — of skippers</li>
+    <li>Came back another day: — of watchers, — of skippers</li></ul></section>
+  <section><h2>Buttons</h2><p class="note">Share of visits that used each.</p><p class="none">Nothing yet.</p></section>
+  <section><h2>Devices</h2><p class="none">Nothing yet.</p><p class="none">Nothing yet.</p>
+    <p class="note">— play from the home screen · — with sound off · — prefer reduced motion.</p></section>
+  <section><h2>Browsers and screens</h2><p class="none">Nothing yet.</p><p class="none">Nothing yet.</p></section>
+  <section><h2>Where players are</h2><p class="none">Nothing yet.</p><p class="note">Languages: —</p></section>
+  <section><h2>How players found it</h2><p class="note">Sites that linked players here (shown once at least two players came from one).</p><p class="none">Nothing yet.</p></section>
+  <section><h2>Errors</h2><p class="note">— of visits hit an error. Shown by where in the code they happened.</p><p class="none">Nothing yet.</p></section>
+  <section class="wide"><h2>By version</h2><p class="note">To see whether a change helped. Finished games only.</p><p class="none">Nothing yet.</p></section>
 </div>
-<p class="sub" style="margin-top:30px">0 reports from 0 players · versions: —</p>
+<p class="sub" style="margin-top:30px">Built from 0 records. The raw log is in the game's repository under analytics/log.</p>
 </main></body></html>

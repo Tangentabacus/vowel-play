@@ -1,164 +1,237 @@
-/* ---------- the play journal, and field reports ----------
-   An anonymous tally kept in this browser: how often and how long the game is played, how far
-   games get and how they end, how words are made, when each milestone first came, and where play
-   last stopped. A random id, dates without times, no names, and never the words themselves (only
-   their lengths). Nothing leaves the browser unless the player sends it, as a public GitHub issue
-   they read before submitting. A GitHub Action turns those issues into the public stats page
-   (see tools/build-stats.cjs). Players can switch it off in Stats. */
+/* ---------- play data ----------
+   Vowel Play sends anonymous play data on its own, so we can see what's working: how far games
+   get and how they end, how long people play and whether they come back, word lengths (never the
+   words), how words get made, device type and errors. A random id kept on this device stands in
+   for the player; no names, accounts, cookies or IP addresses. Players can switch it off in Stats.
+
+   Records (shapes in analytics/schema.js) wait in an outbox in localStorage and are sent in the
+   background: every minute while playing, when a game ends, and when the page is hidden or closed.
+   A record keeps its key as it grows, so sending one twice just replaces the older copy: nothing
+   is lost if a send fails, and nothing is counted twice. */
 import { store } from './store.js';
 
-export const GAME_VERSION = 'v1.6';
-const KEY = 'journal';
-const today = () => new Date().toISOString().slice(0, 10);
-const median = (a) => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+export const GAME_VERSION = 'v1.7';
+// Where play data goes (the Cloudflare Worker in worker/). Empty: keep it waiting on the device.
+const COLLECTOR = '';
+// Local copies of the game don't send, so testing doesn't pollute the stats; add
+// ?telemetry=<collector url> to the address to send somewhere for a test.
+const IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const TEST_TO = IS_LOCAL ? new URLSearchParams(location.search).get('telemetry') : null;
+export const ENDPOINT = TEST_TO || COLLECTOR;
+const LOCAL = IS_LOCAL && !TEST_TO;
 
-function device() {
+const MAX_OUTBOX = 300;
+const BATCH = 25;
+const SEND_EVERY = 60;   // seconds, while playing
+
+const rid = (n = 12) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => (b % 36).toString(36)).join('');
+const pad = (n) => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const daysBetween = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5));
+const copy = (o) => JSON.parse(JSON.stringify(o));
+const bump = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+
+function environment() {
+  const ua = navigator.userAgent;
   const touch = matchMedia('(pointer: coarse)').matches;
   const short = Math.min(screen.width, screen.height);
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  let ref = '';
+  try { const h = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : ''; if (h && h !== location.hostname) ref = h.slice(0, 60); } catch { /* ignore */ }
   return {
-    device: !touch ? 'desktop' : short < 500 ? 'phone' : 'tablet',
-    installed: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+    dev: !touch ? 'desktop' : short < 500 ? 'phone' : 'tablet',
+    os: ios ? 'ios' : /Android/.test(ua) ? 'android' : /CrOS/.test(ua) ? 'chromeos' : /Windows/.test(ua) ? 'windows' : /Macintosh/.test(ua) ? 'mac' : /Linux/.test(ua) ? 'linux' : 'other',
+    br: /Edg(A|iOS)?\//.test(ua) ? 'edge' : /SamsungBrowser/.test(ua) ? 'samsung' : /Firefox|FxiOS/.test(ua) ? 'firefox' : /Chrome|CriOS/.test(ua) ? 'chrome' : /Safari/.test(ua) ? 'safari' : 'other',
+    inst: matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+    vw: Math.round(innerWidth), vh: Math.round(innerHeight),
+    lang: ((navigator.language || '').split('-')[0] || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 3) || undefined,
+    ref: ref || undefined,
+    motion: matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
 }
 
 export class Journal {
   constructor(settings) {
     this.settings = settings;
-    this.sessionSec = 0;
-    this.saveT = 0;
-    this.load();
+    // The player: a random id, plus when they first came. Carries over the id from the old journal.
+    const old = store.get('journal', null);
+    this.P = store.get('player', null) || {
+      id: old && /^[a-z0-9]{6,20}$/.test(old.id) ? old.id : rid(),
+      first: old && old.since ? old.since : today(), n: 0, last: null,
+    };
+    if (old) store.del('journal');
+    this.out = store.get('outbox', {});   // key → newest copy of a record waiting to be sent
+    this.games = store.get('games', {});  // mode → that mode's unfinished game
+    this.cur = null;                      // the game being played now
+    this.S = null;                        // this session
+    this.errs = {};
+    this.sendT = 0; this.saveT = 0; this.sending = false;
   }
   get on() { return this.settings.reports !== false; }
 
-  load() {
-    let J = store.get(KEY, null);
-    if (!J || J.v !== 1) {
-      J = { v: 1, id: 'p' + Math.random().toString(36).slice(2, 10), since: today(), sessions: 0, playSec: 0, openSec: 0,
-        lens: [], days: [], games: [], firsts: {}, counts: {}, stop: null, errors: { n: 0, last: '' }, reports: 0, device: null };
-    }
-    this.J = J;
-  }
-  save() { if (this.on) store.set(KEY, this.J); }
-
-  sessionStart() {
+  sessionStart({ saved = false } = {}) {
     if (!this.on) return;
-    const J = this.J;
-    J.sessions++;
-    if (!J.days.includes(today())) { J.days.push(today()); if (J.days.length > 120) J.days.shift(); }
-    J.device = device();
-    this.save();
+    const P = this.P, d = today();
+    P.n++;
+    const gap = P.last ? daysBetween(P.last, d) : 0;
+    P.last = d;
+    store.set('player', P);
+    this.S = {
+      t: 's', k: rid(), pid: P.id, v: GAME_VERSION, d, n: P.n, first: P.first, gap, ...environment(),
+      sound: this.settings.sound !== false, saved, open: 0, play: 0, games: 0, words: 0, ui: {}, intro: 'none', introSec: 0, err: 0,
+    };
+    this.queue(this.S);
+    this.persist();
+    this.flush();
   }
 
-  first(k) { if (this.J.firsts[k] == null) this.J.firsts[k] = Math.round(this.J.playSec / 60); }
-  bump(k, n = 1) { const c = this.J.counts; c[k] = (c[k] || 0) + n; }
-  current() { const g = this.J.games[this.J.games.length - 1]; return g && !g.end ? g : null; }
-  newGame(mode) {
-    this.J.games.push({ mode, on: today(), min: 0, lvl: 1, words: 0, best: 0, score: 0, end: null });
-    if (this.J.games.length > 12) this.J.games.shift();
+  newGame(mode, res) {
+    return {
+      t: 'g', k: rid(), pid: this.P.id, v: GAME_VERSION, d: today(), sid: this.S.k, mode, res, sec: 0, lvl: 1, score: 0, words: 0,
+      lens: {}, best: 0, inv: 0, input: {}, gems: {}, used: {}, drops: 0, grounded: 0, scr: 0, bonus: 0, stash: 0, stashDone: 0,
+      lv: [], lvw: [], end: 'open', sparks: 0,
+    };
   }
 
   track(ev, d = {}) {
-    if (!this.on) return;
-    const g = this.current();
+    if (!this.on || !this.S) return;
+    const S = this.S;
+    let G = this.cur;
     switch (ev) {
-      case 'start':
-        if (g) g.end = 'abandoned';
-        this.newGame(d.mode); this.bump('games:' + d.mode); this.first('game'); break;
-      case 'resume':
-        if (!g || g.mode !== d.mode) this.newGame(d.mode);
-        this.bump('resumes'); break;
-      case 'word':
-        if (g) { g.words++; g.best = Math.max(g.best, d.len); g.score = d.score; }
-        this.bump('words'); this.bump('letters', d.len); this.bump('len:' + Math.min(d.len, 10)); this.bump('input:' + d.input);
-        this.first('word'); if (d.len >= 6) this.first('len6'); if (d.len >= 8) this.first('len8');
-        if (d.sparks) { this.bump('grounded', d.sparks); this.first('grounded'); }
-        for (const k of d.gems) this.bump('gemUsed:' + k);
+      case 'start': {
+        const old = this.games[d.mode];
+        if (old) { old.end = d.why === 'restart' ? 'restart' : 'quit'; this.queue(old); }
+        G = this.cur = this.games[d.mode] = this.newGame(d.mode, false);
+        S.games++;
         break;
-      case 'invalid': this.bump('invalid'); break;
-      case 'gem': this.bump('gem:' + d.kind); this.first('gem:' + d.kind); break;
-      case 'level': if (g) g.lvl = Math.max(g.lvl, d.level); if (d.level <= 25) this.first('level' + d.level); break;
-      case 'bonus': this.bump('bonus'); this.first('bonus'); break;
-      case 'stash': this.bump('stash'); this.first('stash'); break;
-      case 'stashDone': this.bump('stashDone'); this.first('stashDone'); break;
-      case 'scramble': this.bump('scramble'); this.first('scramble'); break;
-      case 'spark': this.bump('sparks'); break;
+      }
+      case 'resume':
+        G = this.games[d.mode];
+        if (!G) G = this.games[d.mode] = this.newGame(d.mode, true); // a save from before play data existed
+        G.res = true; G.sid = S.k; G.end = 'open';
+        this.cur = G;
+        S.games++;
+        break;
+      case 'word':
+        if (!G) break;
+        G.words++; S.words++;
+        bump(G.lens, String(Math.min(d.len, 10)));
+        bump(G.input, d.input);
+        G.best = Math.max(G.best, d.len);
+        G.grounded += d.sparks || 0;
+        for (const k of d.gems || []) bump(G.used, k);
+        G.score = d.score;
+        break;
+      case 'invalid': if (G) G.inv++; break;
+      case 'gem': if (G) bump(G.gems, d.kind); break;
+      case 'spark': if (G) G.drops++; break;
+      case 'scramble': if (G) G.scr++; break;
+      case 'bonus': if (G) G.bonus++; break;
+      case 'stash': if (G) G.stash++; break;
+      case 'stashDone': if (G) G.stashDone++; break;
+      case 'level':
+        if (!G) break;
+        if (d.level > G.lvl) {
+          for (let l = G.lvl + 1; l <= d.level && G.lv.length < 100; l++) { G.lv.push(Math.round(G.sec)); G.lvw.push(G.words); }
+          G.lvl = d.level;
+        }
+        break;
       case 'zapped':
-        if (g) { g.end = 'zapped'; g.lvl = Math.max(g.lvl, d.level); g.score = d.score; }
-        this.bump('zapped:' + d.mode); this.first('zapped'); break;
-      case 'intro': this.bump('intro:' + d.how); break;
-      case 'error': this.J.errors.n++; this.J.errors.last = String(d.msg || '').slice(0, 140); break;
+        if (!G) break;
+        Object.assign(G, { end: 'zapped', lvl: Math.max(G.lvl, d.level), score: d.score, sparks: d.sparks || 0 });
+        this.queue(G);
+        delete this.games[G.mode];
+        this.cur = null;
+        this.queue(S);
+        this.persist();
+        this.flush();
+        return;
+      case 'state': if (G) { G.score = d.score; G.sparks = d.sparks; } break;
+      case 'intro': S.intro = d.how; S.introSec = Math.round(d.sec || 0); break;
+      case 'ui': bump(S.ui, d.k); break;
+      case 'error': {
+        const at = /([a-z]{2,12}\.js):(\d+)/.exec(d.where || '');
+        const msg = String(d.msg || '').slice(0, 140);
+        const key = hash(S.k + (at ? at[0] : '') + msg);
+        const e = this.errs[key] || (this.errs[key] = { t: 'e', k: 'e' + key + rid(4), pid: this.P.id, v: GAME_VERSION, d: today(), sid: S.k, at: at ? at[0] : undefined, msg, n: 0 });
+        if (e.n >= 50) return; // a runaway error: counted enough
+        e.n++; S.err++;
+        this.queue(e);
+        break;
+      }
     }
-    this.save();
+    this.queue(S);
+    if (G) this.queue(G);
+    this.persist();
   }
 
-  // every frame: time open, time actually playing
-  tick(dt, playing, state) {
-    if (!this.on || document.hidden) return;
-    this.J.openSec += dt;
-    this.sessionSec += dt;
-    if (playing) {
-      this.J.playSec += dt;
-      const g = this.current();
-      if (g) g.min += dt / 60;
+  // every frame
+  tick(dt, playing) {
+    if (!this.on || !this.S || document.hidden) return;
+    this.S.open += dt;
+    if (playing) { this.S.play += dt; if (this.cur) this.cur.sec += dt; }
+    this.saveT += dt; this.sendT += dt;
+    if (this.saveT >= 10) {
+      this.saveT = 0;
+      this.queue(this.S);
+      if (this.cur) this.queue(this.cur);
+      this.persist();
     }
-    this.saveT += dt;
-    if (this.saveT > 15) { this.saveT = 0; this.snapshot(state); this.save(); }
+    if (this.sendT >= SEND_EVERY) { this.sendT = 0; this.flush(); }
   }
-  // where play stood the last time it stopped: the most honest answer to "where do people quit?"
-  snapshot(state) {
-    if (!state) return;
-    // Stepping out to the menu (to send a report, say) shouldn't hide where play really stopped.
-    if (state.mode === 'menu' && this.J.stop && this.J.stop.mode !== 'menu') return;
-    this.J.stop = { ...state, min: Math.round(this.J.playSec / 60) };
+
+  // the page is being hidden or closed: send what we have now
+  stop() {
+    if (!this.on || !this.S) return;
+    this.queue(this.S);
+    if (this.cur) this.queue(this.cur);
+    this.persist();
+    this.flush(true);
   }
-  stop(state) {
+
+  queue(rec) {
     if (!this.on) return;
-    this.snapshot(state);
-    if (this.sessionSec > 5) { this.J.lens.push(Math.round(this.sessionSec)); if (this.J.lens.length > 40) this.J.lens.shift(); }
-    this.sessionSec = 0;
-    this.save();
+    const r = copy(rec);
+    if (r.t === 's') { r.open = Math.round(r.open); r.play = Math.round(r.play); }
+    if (r.t === 'g') r.sec = Math.round(r.sec);
+    this.out[r.k] = r;
+    const keys = Object.keys(this.out);
+    if (keys.length > MAX_OUTBOX) for (const k of keys.slice(0, keys.length - MAX_OUTBOX)) delete this.out[k];
+  }
+  persist() {
+    store.set('player', this.P);
+    store.set('outbox', this.out);
+    store.set('games', this.games);
   }
 
-  summary() {
-    const J = this.J;
-    return `${J.sessions} session${J.sessions === 1 ? '' : 's'} · ${(J.playSec / 3600).toFixed(1)}h played · ${J.reports ? `${J.reports} sent` : 'none sent yet'}`;
+  // Send what's waiting. A beacon (page closing) can't report back, so its records stay in the
+  // outbox and go again next time: a harmless repeat.
+  flush(beacon = false) {
+    if (!this.on || !ENDPOINT || LOCAL) return;
+    const recs = Object.values(this.out).slice(0, BATCH);
+    if (!recs.length) return;
+    const body = JSON.stringify({ r: recs });
+    if (beacon && navigator.sendBeacon) {
+      try { if (navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'text/plain' }))) return; } catch { /* fall back to fetch */ }
+    }
+    if (this.sending) return;
+    this.sending = true;
+    const sent = recs.map((r) => [r.k, JSON.stringify(r)]);
+    fetch(ENDPOINT, { method: 'POST', body, headers: { 'content-type': 'text/plain' }, keepalive: body.length < 60000, credentials: 'omit' })
+      .then((res) => {
+        if (!res.ok) return;
+        for (const [k, s] of sent) if (this.out[k] && JSON.stringify(this.out[k]) === s) delete this.out[k];
+        store.set('outbox', this.out);
+        if (Object.keys(this.out).length && !beacon) setTimeout(() => this.flush(), 1000);
+      })
+      .catch(() => { /* offline: try again later */ })
+      .finally(() => { this.sending = false; });
   }
 
-  // the report: a short human summary, then the same facts as data
-  report(state) {
-    this.snapshot(state);
-    const J = this.J;
-    const data = {
-      v: 1, game: GAME_VERSION, id: J.id, since: J.since, sent: today(),
-      sessions: J.sessions, days: J.days.length, playMin: Math.round(J.playSec / 60), openMin: Math.round(J.openSec / 60),
-      medSessionMin: Math.round(median(J.lens) / 6) / 10,
-      device: J.device, sound: this.settings.sound !== false,
-      firsts: J.firsts, counts: J.counts, stop: J.stop, errors: J.errors,
-      games: J.games.slice(-8).map(({ mode, on, min, lvl, words, best, score, end }) => ({ mode, on, min: Math.round(min), lvl, words, best, score, end })),
-    };
-    const best = J.games.reduce((m, g) => Math.max(m, g.lvl), 1);
-    const zapped = J.games.filter((g) => g.end === 'zapped').length;
-    const c = J.counts;
-    const title = `Field report · ${data.sessions} session${data.sessions === 1 ? '' : 's'} · ${(data.playMin / 60).toFixed(1)}h played · best level ${best}`;
-    const body = [
-      '_Sent from inside Vowel Play. Anonymous: a random id, dates without times, no names, and no actual words (only their lengths). Read it over, then press Submit._',
-      '',
-      `- **Played:** ${data.sessions} sessions over ${data.days} day(s), ${data.playMin} min of play (median session ${data.medSessionMin} min)`,
-      `- **Games:** ${(c['games:classic'] || 0)} Classic, ${(c['games:action'] || 0)} Action · best level ${best} · zapped ${zapped} time(s)`,
-      `- **Words:** ${c.words || 0} made, ${c.invalid || 0} rejected tries`,
-      `- **Last stopped at:** ${data.stop ? `${data.stop.mode || 'menu'}, level ${data.stop.lvl || '—'}, ${data.stop.words ?? 0} words into the game` : '—'}`,
-      `- **Device:** ${data.device ? data.device.device + (data.device.installed ? ' (installed)' : '') : '—'}`,
-      `- **Errors seen:** ${data.errors.n}`,
-      '',
-      '```json',
-      JSON.stringify(data),
-      '```',
-    ].join('\n');
-    return { title, body, data };
+  // Switched off: forget everything waiting and stop sending.
+  clear() {
+    this.out = {}; this.games = {}; this.cur = null; this.S = null; this.errs = {};
+    store.del('outbox'); store.del('games');
   }
-}
-
-export function reportRepo() {
-  const h = location.hostname, seg = location.pathname.split('/').filter(Boolean)[0];
-  return h.endsWith('.github.io') && seg ? `${h.split('.')[0]}/${seg}` : 'Tangentabacus/vowel-play';
 }

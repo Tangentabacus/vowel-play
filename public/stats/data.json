@@ -1,37 +1,311 @@
 {
- "generated": "2026-12-04",
- "reports": 0,
+ "through": "2026-12-04",
  "players": 0,
+ "newThisWeek": 0,
+ "active": {
+  "day": 0,
+  "week": 0,
+  "month": 0
+ },
+ "sessions": 0,
  "hours": 0,
- "medPlayMin": 0,
- "medSessionMin": 0,
- "medSessions": 0,
- "returning": 0,
- "words": 0,
- "invalidPer100": 0,
- "avgLen": 0,
- "bestLevel": {},
- "stopLevel": {},
- "stopWhere": {},
- "modes": {
-  "Classic": 0,
-  "Action": 0
+ "medSessionMin": null,
+ "medPlayMinPerPlayer": null,
+ "medSessionsPerPlayer": null,
+ "returned": {
+  "day": {
+   "pool": 0,
+   "n": 0
+  },
+  "week": {
+   "pool": 0,
+   "n": 0
+  },
+  "month": {
+   "pool": 0,
+   "n": 0
+  }
  },
+ "daily": [
+  {
+   "day": "2026-11-05",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-06",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-07",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-08",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-09",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-10",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-11",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-12",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-13",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-14",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-15",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-16",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-17",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-18",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-19",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-20",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-21",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-22",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-23",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-24",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-25",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-26",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-27",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-28",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-29",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-11-30",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-01",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-02",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-03",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-04",
+   "active": 0,
+   "fresh": 0
+  }
+ ],
+ "funnel": [
+  [
+   "opened the game",
+   0
+  ],
+  [
+   "started a game",
+   0
+  ],
+  [
+   "made a word",
+   0
+  ],
+  [
+   "made 10 words in a game",
+   0
+  ],
+  [
+   "reached level 2",
+   0
+  ],
+  [
+   "reached level 5",
+   0
+  ],
+  [
+   "reached level 10",
+   0
+  ],
+  [
+   "played 2+ games",
+   0
+  ],
+  [
+   "came back another day",
+   0
+  ],
+  [
+   "played on 5+ days",
+   0
+  ]
+ ],
+ "modes": [
+  {
+   "mode": "classic",
+   "games": 0,
+   "players": 0,
+   "medLevel": null,
+   "medMin": null,
+   "medWords": null,
+   "zapped": null
+  },
+  {
+   "mode": "action",
+   "games": 0,
+   "players": 0,
+   "medLevel": null,
+   "medMin": null,
+   "medWords": null,
+   "zapped": null
+  }
+ ],
+ "levelReached": {},
+ "zapLevel": {},
  "ends": {},
- "gameLevels": {
-  "Classic": [],
-  "Action": []
+ "pace": [],
+ "words": {
+  "total": 0,
+  "avgLen": null,
+  "invalidPer100": null,
+  "wpm": null,
+  "lens": {},
+  "inputs": {}
  },
- "lengths": {},
- "inputs": {},
- "firsts": {},
- "gems": {},
- "sparks": {},
- "intro": {},
- "devices": {},
- "installed": 0,
- "soundOff": 0,
- "errors": 0,
- "errorMsgs": {},
- "versions": {}
+ "sparks": {
+  "drops": 0,
+  "grounded": 0,
+  "groundedShare": null,
+  "perGame": null,
+  "groundedPerGame": null
+ },
+ "gems": {
+  "made": {},
+  "used": {}
+ },
+ "extras": {
+  "scramblesPerGame": null,
+  "bonusGames": null,
+  "stashPerGame": null
+ },
+ "intro": {
+  "shown": 0,
+  "watched": 0,
+  "skipped": 0,
+  "skipSec": null,
+  "watchedThenWord": null,
+  "skippedThenWord": null,
+  "watchedBack": null,
+  "skippedBack": null
+ },
+ "ui": {
+  "stats": 0,
+  "stashes": 0,
+  "stash": 0,
+  "howto": 0,
+  "pause": 0,
+  "sound": 0,
+  "replay-intro": 0,
+  "restart": 0,
+  "menu": 0,
+  "reset-stats": 0,
+  "telemetry-toggle": 0
+ },
+ "audience": {
+  "device": {},
+  "os": {},
+  "browser": {},
+  "country": {},
+  "language": {},
+  "width": {},
+  "referrer": {},
+  "installed": null,
+  "soundOff": null,
+  "reducedMotion": null
+ },
+ "health": {
+  "sessionsWithErrors": null,
+  "top": []
+ },
+ "versions": []
 }

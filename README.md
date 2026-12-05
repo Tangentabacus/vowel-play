@@ -24,10 +24,25 @@ Sparks are always vowels and drop into random columns. The drop rate starts low 
 - A ~20-second scripted intro on first play (tap anywhere to skip; replay it from How to play)
 - Tap, drag, or type
 
-## Field reports and public stats
-The game keeps an anonymous play journal in the browser: sessions, play time, how far games get and how they end, word *lengths* (never the words), how words are entered, gems, sparks, the intro, device type and errors. It uses a random id and dates without times, and players can switch it off in **Stats**.
+## Play data and public stats
+The game sends anonymous play data on its own, with nothing for the player to do: how long visits last and whether players come back, how far games get and how they end, how fast levels come, word *lengths* (never the words), how words are entered, gems, sparks, the intro, which buttons get used, device, browser, window size, language, country, the site that linked them, and errors. A random id kept on the device stands in for the player. There are no names, accounts, cookies or IP addresses. Players can switch it off in **Stats**.
 
-Nothing leaves the browser unless the player presses **Stats → Send a field report**, which opens a prefilled public GitHub issue they read before submitting ("What's in it?" shows it first). The **Field reports** workflow (`.github/workflows/field-reports.yml`) collects those issues, closes each with a thank-you, and rebuilds the public page at [`/stats/`](https://tangentabacus.github.io/vowel-play/stats/) with `tools/build-stats.cjs`. Reports are untrusted: only the exact keys the game writes are kept, every number is clamped, errors are shown only by code location, and everything is HTML-escaped. Each player counts once, by their latest report.
+How it flows:
+1. **The game** (`public/js/journal.js`) keeps session, game and error records in a localStorage outbox. It sends them every minute while playing, when a game ends, and when the page is hidden or closed (`sendBeacon`). Each record keeps its key as it grows, so a repeat send just replaces the older copy. Offline play waits and sends later. Local copies (`localhost`) never send unless you add `?telemetry=<collector>/e`.
+2. **The collector** (`worker/`, a Cloudflare Worker with a D1 database, both free tier) checks every record against `analytics/schema.js`, drops anything else, adds the country, and stores it. It accepts posts only from the game's own site.
+3. **The Play data workflow** (`.github/workflows/analytics.yml`) runs every 6 hours. It copies new data into `analytics/log/YYYY/MM-DD.jsonl` with `tools/pull-analytics.mjs`, so git keeps the permanent history. It then rebuilds [`/stats/`](https://tangentabacus.github.io/vowel-play/stats/) with `tools/build-stats.mjs`. The page shows players per day, the path from first visit to hooked, return rates, levels and pace, how games end, the intro, devices, errors (by code location only) and a by-version table for checking whether a change helped.
+
+### Setting up the collector (once)
+```
+cd worker
+npm install
+npx wrangler login
+npx wrangler d1 create vowel-play-stats          # put the database_id it prints into wrangler.toml
+npx wrangler d1 execute vowel-play-stats --remote --file schema.sql
+npx wrangler secret put EXPORT_TOKEN             # any long random string
+npx wrangler deploy                              # prints the worker's URL
+```
+Then set `COLLECTOR` in `public/js/journal.js` to `<worker URL>/e`. Add two repository secrets: `STATS_URL` (the worker URL) and `STATS_TOKEN` (the same EXPORT_TOKEN). Test locally with `npx wrangler dev`, with `EXPORT_TOKEN=...` in `worker/.dev.vars`.
 
 ## The dictionary
 `tools/build-dictionary.mjs` merges:
