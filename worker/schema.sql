@@ -23,3 +23,21 @@ CREATE TABLE IF NOT EXISTS daily (
   PRIMARY KEY (day, mode, pid)
 );
 CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, mode, score);
+
+-- Games sent for the leaderboard, waiting for (or past) the hourly replay check.
+-- status: pending, ok (its score went on the board), bad (the replay didn't match)
+CREATE TABLE IF NOT EXISTS runs (
+  gid     TEXT PRIMARY KEY,
+  pid     TEXT NOT NULL,
+  day     TEXT NOT NULL,
+  mode    TEXT NOT NULL,
+  score   INTEGER NOT NULL,
+  level   INTEGER NOT NULL,
+  v       TEXT NOT NULL,
+  body    TEXT NOT NULL,
+  status  TEXT NOT NULL,
+  reason  TEXT,
+  updated INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS runs_status ON runs (status, updated);
+CREATE INDEX IF NOT EXISTS runs_pid ON runs (pid, day, mode);

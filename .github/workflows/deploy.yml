@@ -3,8 +3,6 @@ name: Build & deploy to GitHub Pages
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: "17 6 * * 1" # every Monday: refresh the dictionary from upstream word lists
   workflow_dispatch:
 
 permissions:
@@ -21,11 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Rebuild curated dictionary (keeps the committed copy if a source is down)
-        run: node tools/build-dictionary.mjs
+      # The word list is served exactly as committed (dictionary.yml refreshes it weekly), so the
+      # leaderboard check can replay any game against the words of its own build.
       # GitHub Pages lets browsers cache each file for 10 minutes. Without this, a phone can load
       # a new main.js next to an old cached robot.js right after an update, and the game breaks.
       # Every deploy gives the scripts and styles new addresses, so they always arrive together.

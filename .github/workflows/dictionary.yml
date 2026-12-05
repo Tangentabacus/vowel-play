@@ -1,0 +1,39 @@
+# Refreshes the word list every Monday from its upstream sources and commits it, so the live site
+# always serves exactly what's in the repo (the leaderboard check replays games against the word
+# list at each commit). If a source is down, the committed list is kept as is.
+name: Dictionary refresh
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: dictionary
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rebuild the curated dictionary
+        run: node tools/build-dictionary.mjs
+      - name: Commit and deploy if it changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "vowel-play-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git commit -m "Refresh the dictionary"
+          git push
+          gh workflow run deploy.yml --ref main

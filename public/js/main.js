@@ -1,4 +1,7 @@
-import { Game, ROWS, POINTS, GEMS, levelTarget, isAdjacent, neighbors } from './game.js';
+import { Game, ROWS, POINTS, GEMS, levelTarget, isAdjacent, neighbors, COMBO, STEP } from './game.js';
+// This build's id (deploys add ?v=<commit> to every script), so a leaderboard replay uses the same
+// rules. Local copies have none and aren't ranked, unless testing with ?telemetry (then 'dev').
+const BUILD = new URL(import.meta.url).searchParams.get('v') || (/[?&]telemetry=/.test(location.search) ? 'dev' : null);
 import { Dictionary } from './dict.js';
 import { store, freshStats } from './store.js';
 import { Sfx } from './audio.js';
@@ -392,7 +395,8 @@ async function startGame(mode, resume, why) {
   tileEls.clear();
   game = new Game(mode, dict, hoards, hoardProgress);
   const saved = resume ? store.get('save.' + mode, null) : null;
-  if (saved) game.load(saved); else { game.start(); store.del('save.' + mode); }
+  if (saved) game.load(saved); else { game.start({ version: BUILD }); store.del('save.' + mode); }
+  if (saved && game.version !== BUILD) game.ranked = false; // started on an older build: its rules may differ
   journal.track(saved ? 'resume' : 'start', { mode, why });
   game.listener = onGameEvent;
   if (!stats.firstPlayed) stats.firstPlayed = new Date().toISOString().slice(0, 10);
@@ -671,10 +675,10 @@ async function introScript(ids) {
   const bat = $('#battery');
   spot(bat.getBoundingClientRect(), 10);
   await guideTo(bat.getBoundingClientRect(), 'Make words quickly to charge my battery. Fill it for OVERDRIVE: big points!');
-  for (const c of [30, 60, 90]) { combo.charge = c; renderCombo(); bumpBattery(); await introWait(450); }
+  for (const c of [30, 60, 90]) { introCharge = c; tickCombo(); bumpBattery(); await introWait(450); }
   g.react('charged', 1200);
   await introWait(900);
-  combo.charge = 0; renderCombo();
+  introCharge = null; tickCombo();
 
   // 6. bonus word
   const bonus = $('.bonus-card').getBoundingClientRect();
@@ -756,7 +760,7 @@ async function runIntro() {
   intro = null; // stays null from here: the outro must not be cancellable
   pill.classList.add('out');
   finger().classList.remove('show');
-  combo.charge = 0; renderCombo();
+  introCharge = null; tickCombo();
   await guideEnd();
   $$('.tut-glow').forEach((el) => el.classList.remove('tut-glow'));
   if (skipped) {
@@ -788,7 +792,7 @@ function submit() {
   if (!tiles.length) return;
   const spots = tiles.map((p) => ({ xy: screenCenter(p.c, p.r), kind: p.t.kind }));
   const sparksUsed = tiles.filter((p) => p.t.kind === 'spark').length;
-  const res = game.submit();
+  const res = game.submit(game.now);
   if (!res) {
     sfx.invalid();
     const bar = $('#wordBar');
@@ -815,8 +819,9 @@ function submit() {
   clearHint(true);
   for (const el of board.querySelectorAll('.tip-label')) el.remove();
   hideTip();
-  const doubled = comboWord(res);
-  journal.track('chain', { chain: combo.chain });
+  const doubled = res.doubled || 0;
+  journal.track('chain', { chain: res.chain });
+  tickCombo();
 
   // fx
   sfx.word(res.word.length);
@@ -826,15 +831,14 @@ function submit() {
   res.extras.forEach((e, i) => setTimeout(() => toast(`${e.label}  +${fmt(e.points)}`, e.label.includes('complete') || e.label.startsWith('Bonus') ? 'gold' : 'good'), 150 + i * 220));
   const sc = $('#score'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump');
   if (doubled) {
-    game.addBonus(doubled);
     setTimeout(() => floatText(`×2  +${fmt(doubled)}`, wb.left + wb.width / 2, wb.top + wb.height / 2 - 26, '#bff6ff'), 180);
-  } else if (combo.chain >= 2) {
+  } else if (res.chain >= 2 && !res.burst) {
     const br = $('#battery').getBoundingClientRect();
-    floatText(`Chain ×${combo.chain}`, br.left + br.width / 2, br.top, '#9dffea');
-    sfx.charge(combo.chain);
+    floatText(`Chain ×${res.chain}`, br.left + br.width / 2, br.top, '#9dffea');
+    sfx.charge(res.chain);
   }
   bumpBattery();
-  if (combo.charge >= 100 && !combo.over) setTimeout(overdrive, 260);
+  if (res.burst) setTimeout(() => overdriveFx(res.burst), 260);
 
   // Sprocket's reaction scales with how well you're doing.
   const n = res.word.length;
@@ -844,7 +848,7 @@ function submit() {
   if (res.bonusWord) { mood('love', 2000); say('bonus'); }
   else if (n >= 8 || res.points >= 1000) { mood('ecstatic', 1700); say('epic'); }
   else if (n >= 6) { mood('happy', 1500); say(bot.hype >= 80 ? 'onfire' : 'great'); }
-  else if (combo.chain >= 3 && !combo.over) { mood('charged', 1200); say('chargeUp'); }
+  else if (res.chain >= 3 && !combo.over && !res.burst) { mood('charged', 1200); say('chargeUp'); }
   else if (streak >= 3) { mood('happy', 1200); say(undefined, `${streak} long words in a row! ${pick(QUIPS.streak)}`); }
   else if (sparksUsed) { mood('happy', 1100); say('grounded'); }
   else if (n === 5) { mood('impressed', 1000); if (Math.random() < 0.5) say('good'); }
@@ -854,6 +858,7 @@ function submit() {
 
   lastKey = '';
   announce(`${res.word}, ${res.points + doubled} points. Score ${game.score}.`);
+  if (res.burst) announce(`Overdrive! ${res.burst} bonus points, double points for ${COMBO.overdriveSec} seconds.`);
   // now and then, what the word means (shown after the reaction quip has had its moment)
   const g0 = game;
   definer.word(res.word).then((d) => {
@@ -887,7 +892,7 @@ function clearSelection() {
 
 function scramble() {
   if (!canPlay()) return;
-  game.scramble();
+  game.scramble(game.now);
   clearHint(true);
   stats.scrambles++;
   journal.track('scramble');
@@ -1010,7 +1015,6 @@ function zapRobot() {
 }
 
 function endGame() {
-  combo.over = 0; combo.charge = 0; combo.chain = 0; renderCombo();
   clearHint();
   zapRobot();
   setTimeout(() => sfx.gameOver(), 900);
@@ -1031,55 +1035,26 @@ function endGame() {
   setTimeout(() => openGameOver(records, missed), 1100);
 }
 
-// ---------- combo battery ----------
-// Words made in quick succession charge Sprocket's battery (its chest LEDs and the meter under
-// it). The charge holds for a moment after each word, then burns off, like a fighting-game combo
-// meter. A full battery sets off OVERDRIVE: a burst of points toward the next level, then double
-// points for a few seconds. Only time spent actually playing counts.
-const COMBO = {
-  quick: 10,         // seconds: a word this soon after the last one keeps the chain going
-  hold: 5,           // seconds the charge holds after a word...
-  drain: 5,          // ...then it burns off this much per second
-  gain: { 3: 11, 4: 17, 5: 23, 6: 29, 7: 35 }, gainLong: 42, // charge per word, by length
-  chainBonus: 0.2,   // each link in a chain adds 20% more charge (up to 5 links)
-  coldStart: 0.75,   // the first word of a chain charges a bit less
-  overdriveSec: 9,   // seconds of double points
-  payout: 0.6,       // the burst: this share of the current level's target
-};
-const combo = { charge: 0, chain: 0, since: 99, over: 0, shown: '' };
+// ---------- combo battery (display) ----------
+// The battery itself lives in the game rules (game.js COMBO and comboAt), so a leaderboard replay
+// scores it exactly. This part only shows it: chest LEDs, the meter, the background, the robot.
+const combo = { charge: 0, over: false, chain: 0, shown: '' };
+let introCharge = null;
+function resetCombo() { Object.assign(combo, { charge: 0, over: false, chain: 0, shown: '' }); renderCombo(); }
 
-function resetCombo() { Object.assign(combo, { charge: 0, chain: 0, since: 99, over: 0, shown: '' }); renderCombo(); }
-
-// A word was made: charge up (or, in overdrive, return the extra points to add).
-function comboWord(res) {
-  const quick = combo.since <= COMBO.quick;
-  combo.chain = quick ? combo.chain + 1 : 1;
-  combo.since = 0;
-  if (combo.over > 0) return res.points;
-  const n = res.word.length;
-  const g = (COMBO.gain[n] ?? COMBO.gainLong) * (combo.chain > 1 ? 1 + COMBO.chainBonus * Math.min(combo.chain - 1, 5) : COMBO.coldStart);
-  combo.charge = Math.min(100, combo.charge + g);
-  renderCombo();
-  return 0;
-}
-
-function tickCombo(dt) {
-  combo.since += dt;
-  if (combo.over > 0) {
-    combo.over -= dt;
-    combo.charge = Math.max(0, (100 * combo.over) / COMBO.overdriveSec);
-    if (combo.over <= 0) { combo.over = 0; combo.charge = 0; combo.chain = 0; bot.react('happy', 900); }
-  } else if (combo.charge > 0 && combo.since > COMBO.hold) {
-    combo.charge = Math.max(0, combo.charge - COMBO.drain * dt);
-    if (!combo.charge) combo.chain = 0;
-  }
+function tickCombo() {
+  const wasOver = combo.over;
+  if (introCharge != null) Object.assign(combo, { charge: introCharge, over: false, chain: 0 });
+  else if (game && !game.over) Object.assign(combo, game.comboAt(game.now));
+  else Object.assign(combo, { charge: 0, over: false, chain: 0 });
+  if (wasOver && !combo.over && game && !game.over) bot.react('happy', 900);
   renderCombo();
 }
 
 function renderCombo() {
-  const over = combo.over > 0;
+  const over = combo.over;
   const c = Math.round(combo.charge);
-  const chainOn = combo.chain >= 2 && combo.since <= COMBO.quick;
+  const chainOn = combo.chain >= 2;
   const key = `${c}|${over}|${chainOn ? combo.chain : 0}`;
   if (key === combo.shown) return;
   combo.shown = key;
@@ -1098,12 +1073,9 @@ function renderCombo() {
 }
 function bumpBattery() { const b = $('#battery'); b.classList.remove('gain'); void b.offsetWidth; b.classList.add('gain'); }
 
-function overdrive() {
-  if (!game || game.over || combo.over > 0 || !$('#game').classList.contains('active')) return;
-  const g = game;
-  combo.over = COMBO.overdriveSec;
-  combo.charge = 100;
-  const pts = Math.round((levelTarget(g.level) * COMBO.payout) / 10) * 10;
+// The battery just filled (the rules already added the burst): the show.
+function overdriveFx(pts) {
+  if (!game || game.over || !$('#game').classList.contains('active')) return;
   journal.track('overdrive');
   sfx.overdrive();
   bot.react('overdrive', 1800);
@@ -1119,16 +1091,8 @@ function overdrive() {
   const r = $('.game-mascot').getBoundingClientRect(), l = $('#levelBar').parentElement.getBoundingClientRect();
   const from = { x: r.left + r.width / 2, y: r.top + r.height * 0.72 };
   for (let i = 0; i < 3; i++) lightning(from, { x: l.left + l.width * (0.25 + i * 0.25), y: l.top + l.height / 2 }, i * 110);
-  setTimeout(() => {
-    if (game !== g || g.over) return;
-    g.addBonus(pts);
-    syncScore();
-    announce(`Overdrive! ${pts} bonus points, double points for ${COMBO.overdriveSec} seconds.`);
-    const lc = $('.level-card'); lc.classList.remove('surged'); void lc.offsetWidth; lc.classList.add('surged');
-    updateHUD();
-    save();
-  }, 380);
-  renderCombo();
+  const lc = $('.level-card'); lc.classList.remove('surged'); void lc.offsetWidth; lc.classList.add('surged');
+  tickCombo();
 }
 
 // ---------- reshuffle: ask first, so a stray tap on Sprocket can't wreck a board ----------
@@ -1142,19 +1106,21 @@ function confirmScramble() {
 }
 
 // ---------- the daily leaderboard ----------
-function syncScore(now = false) { if (game && !intro) lb.score(game.mode, game.score, game.level, now); }
+function syncScore(now = false) { if (game && !intro && game.ranked) lb.score(game, now); }
 lb.onChange = () => renderRank();
 function renderRank() {
   const chip = $('#rankChip');
   const b = game && !intro && lb.on ? lb.data[game.mode] : null;
   chip.hidden = !lb.on || !game || !!intro;
   if (chip.hidden) return;
-  const you = b && b.you && b.you.rank;
-  chip.innerHTML = you ? `🏆 <b>#${fmt(you)}</b><small> of ${fmt(b.total)} today</small>` : '🏆 <small>Today</small>';
+  const you = b && b.you && (b.you.rank || b.you.pendingRank);
+  const checking = b && b.you && !b.you.rank && b.you.pendingRank;
+  chip.innerHTML = you ? `🏆 <b>#${fmt(you)}</b><small> of ${fmt(Math.max(b.total, you))} today${checking ? ' (checking)' : ''}</small>` : '🏆 <small>Today</small>';
   chip.setAttribute('aria-label', you ? `Today's leaderboard: you're number ${you} of ${b.total}` : "Today's leaderboard");
 }
 async function openBoard(mode) {
   mode = mode || (game ? game.mode : 'classic');
+  syncScore(true);
   const tabs = ['classic', 'action'].map((m) => `<button class="btn ${m === mode ? 'primary' : 'ghost'}" data-action="board" data-mode="${m}">${m === 'classic' ? 'Classic' : 'Action'}</button>`).join('');
   const frame = (inner) => `<h2>🏆 Today's leaderboard</h2><div class="btns tabs">${tabs}</div>${inner}
     <p class="small">You're playing as <b>${esc(lb.name)}</b> (a made-up name, so nobody sees who you are). Each player's best score today counts. Resets in ${untilReset()} (midnight UTC).</p>
@@ -1166,10 +1132,13 @@ async function openBoard(mode) {
   const row = (r) => `<tr class="${r.you ? 'you' : ''}"><td>#${fmt(r.rank)}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>L${r.level}</td><td>${fmt(r.score)}</td></tr>`;
   const rows = b.top.map(row);
   if (b.you.rank && !b.top.some((r) => r.you)) rows.push('<tr class="gap"><td colspan="4">…</td></tr>' + row({ ...b.you, you: true }));
+  if (b.you.pending && (!b.you.score || b.you.pending > b.you.score)) {
+    rows.push(`<tr class="you pending"><td>#${fmt(b.you.pendingRank)}?</td><td>${esc(b.you.name)} (you, checking…)</td><td>L${b.you.pendingLevel}</td><td>${fmt(b.you.pending)}</td></tr>`);
+  }
   $('#panelBody').innerHTML = frame(b.top.length
     ? `<table class="board-table"><thead><tr><th>Place</th><th>Player</th><th>Level</th><th>Score</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-       <p class="small">${fmt(b.total)} player${b.total === 1 ? '' : 's'} today.${b.you.rank ? '' : ' Make a word to get on the board!'}</p>`
-    : '<p>Nobody has played this mode today yet. Be the first!</p>');
+       <p class="small">${fmt(b.total)} player${b.total === 1 ? '' : 's'} today. Every score is checked by replaying the game move by move; new scores appear within the hour.${b.you.rank || b.you.pending ? '' : ' Make a word to get on the board!'}</p>`
+    : `<p>No checked scores in this mode yet today.${b.you.pending ? ` Yours (${fmt(b.you.pending)}) is being checked and will appear within the hour.` : ' Be the first!'}</p>`);
 }
 
 // ---------- next-step tips: nudges for new players, on the same clock as the word hints ----------
@@ -1381,6 +1350,7 @@ document.addEventListener('keydown', (e) => {
 
 // ---------- action-mode clock ----------
 let lastTs = 0;
+let stepAcc = 0;
 function loop(ts) {
   requestAnimationFrame(loop);
   const dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0;
@@ -1390,10 +1360,16 @@ function loop(ts) {
   menuBot.tick(ts);
   journal.tick(dt, canPlay() && !paused);
   lb.tick();
-  if (canPlay() && !paused) { tickCombo(dt); tickSteps(dt); tickHint(dt); }
+  const live = canPlay() && !paused;
+  if (live && game.mode !== 'action') game.advance(dt);
+  if (live || intro) tickCombo();
+  if (live) { tickSteps(dt); tickHint(dt); }
   if (guide.bot) guide.bot.tick(ts);
   if (!game || game.mode !== 'action' || game.over || paused || !canPlay() || ts < tipFreeze) return;
-  const changed = game.tick(dt);
+  // fixed steps, so a replay of this game comes out exactly the same
+  stepAcc = Math.min(stepAcc + dt, 1);
+  let changed = false;
+  while (stepAcc >= STEP && !game.over) { stepAcc -= STEP; if (game.tick()) changed = true; }
   if (game.over) return;
   if (changed) render();
   // fuses + timer readout
@@ -1628,5 +1604,5 @@ document.addEventListener('click', (e) => {
 refreshMenu();
 
 // Handy for debugging from the console.
-Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot, journal, combo, hint, settings, overdrive }) });
+Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot, journal, combo, hint, settings, overdriveFx }) });
 

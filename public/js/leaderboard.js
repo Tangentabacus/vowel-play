@@ -1,12 +1,15 @@
 /* ---------- the daily leaderboard ----------
-   Each player's best score today (UTC), per mode, on the collector (worker/). Names come from the
-   player's random id (names.js), so nobody types anything. The game sends a score when it beats
-   what it last sent (at most every 15s while playing, and right away when a game ends) and shows
-   the player's place in the top bar. Off when there's no collector or the player opts out. */
+   Each player's best checked score today (UTC), per mode, on the collector (worker/). Names come
+   from the player's random id (names.js), so nobody types anything.
+   The game never just claims a score: it sends the whole game (seed, starting stashes, every move)
+   and the collector stores it as pending. Every hour tools/verify-runs.mjs replays pending games
+   with the exact rules and word list of the build they were played on, and only games whose replay
+   gives the same score reach the board. The player sees their own pending score right away.
+   Sends at most every 20s while the score climbs, and right away when a game ends. */
 import { COLLECTOR_BASE } from './journal.js';
 import { playerName } from './names.js';
 
-const SEND_EVERY = 15_000;
+const SEND_EVERY = 20_000;
 const REFRESH_EVERY = 60_000;
 
 export class Leaderboard {
@@ -27,25 +30,27 @@ export class Leaderboard {
   // A new day (UTC) starts a fresh board.
   rollDay() { const d = this.today(); if (d !== this.day) { this.day = d; this.sent = {}; this.data = {}; } }
 
-  // Called whenever the score changes; sends only if it beats what's been sent today.
-  score(mode, score, level, now = false) {
-    if (!this.on || !(score > 0)) return;
+  // Called whenever the score changes: sends the game if its score went up since the last send.
+  score(game, now = false) {
+    if (!this.on || !(game.score > 0) || !game.version) return;
     this.rollDay();
-    if (score <= (this.sent[mode] || 0)) return;
-    if (!now && performance.now() - this.lastSend < SEND_EVERY) { this.pending = { mode, score, level }; return; }
-    this.send(mode, score, level);
+    const gid = `${this.pid}-${(game.seed >>> 0).toString(36)}`;
+    if (game.score <= (this.sent[gid] || 0)) return;
+    if (!now && performance.now() - this.lastSend < SEND_EVERY) { this.pending = game; return; }
+    this.send(gid, game);
   }
   tick() {
-    if (this.pending && performance.now() - this.lastSend >= SEND_EVERY) { const p = this.pending; this.pending = null; this.score(p.mode, p.score, p.level); }
+    if (this.pending && performance.now() - this.lastSend >= SEND_EVERY) { const g = this.pending; this.pending = null; this.score(g); }
   }
-  send(mode, score, level) {
+  send(gid, game) {
     this.lastSend = performance.now();
     this.pending = null;
-    this.sent[mode] = score;
-    fetch(COLLECTOR_BASE + '/score', { method: 'POST', body: JSON.stringify({ pid: this.pid, mode, score, level }), headers: { 'content-type': 'text/plain' }, credentials: 'omit', keepalive: true })
+    this.sent[gid] = game.score;
+    const body = JSON.stringify({ pid: this.pid, gid, ...game.run() });
+    fetch(COLLECTOR_BASE + '/score', { method: 'POST', body, headers: { 'content-type': 'text/plain' }, credentials: 'omit', keepalive: body.length < 60000 })
       .then((r) => (r.ok ? r.json() : null))
       .then((b) => { if (b) this.take(b); })
-      .catch(() => { this.sent[mode] = 0; });
+      .catch(() => { this.sent[gid] = 0; });
   }
   // The board for a mode, refreshed at most once a minute unless forced.
   async fetch(mode, force = false) {

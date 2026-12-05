@@ -39,6 +39,32 @@ How it flows:
 2. **The collector** (`worker/`, a Cloudflare Worker with a D1 database, both free tier) checks every record against `analytics/schema.js`, drops anything else, adds the country, and stores it. It accepts posts only from the game's own site.
 3. **The Play data workflow** (`.github/workflows/analytics.yml`) runs every 6 hours. It copies new data into `analytics/log/YYYY/MM-DD.jsonl` with `tools/pull-analytics.mjs`, so git keeps the permanent history. It then rebuilds [`/stats/`](https://tangentabacus.github.io/vowel-play/stats/) with `tools/build-stats.mjs`. The page shows players per day, the path from first visit to hooked, return rates, levels and pace, how games end, the intro, devices, errors (by code location only) and a by-version table for checking whether a change helped.
 
+## The daily leaderboard, and why scores can't be faked
+Every game is replayable: all randomness comes from a seeded generator, the combo battery runs on the game's own clock, Action mode advances in fixed 0.1s steps, and every move is logged (`public/js/game.js`). Only basic arithmetic feeds decisions (`dexp` instead of `Math.exp`), so a replay comes out identical in every browser engine.
+
+The game never just claims a score. It sends the whole game to the collector: the seed, the starting stash progress, every move with its time, and the build it was played on (each deploy stamps the commit id into the script addresses). The game sits there as *pending*. Every hour the **Leaderboard check** workflow runs `tools/verify-runs.mjs`, which:
+- loads the rules, word list and stashes of that exact commit from git;
+- replays the game move by move;
+- passes it only if the replay gives the same score and level, every word is real and on the board, and the timing is humanly possible.
+
+Only passed games reach the board, so a made-up or edited score never shows. Players see their own pending score right away, marked as being checked.
+
+What it can't stop: someone using a word-finder program and entering the words by hand at human speed.
+
+To keep replays exact, the word list is served exactly as committed. The **Dictionary refresh** workflow rebuilds it every Monday and commits it, rather than the deploy rebuilding it on the fly.
+
+## Costs: none
+Everything runs on free tiers with no card on file, so nothing can ever be billed:
+- **GitHub:** Pages and Actions are free for public repositories.
+- **Cloudflare Workers + D1:** the free plan allows 100,000 requests a day and 5 GB of storage. If it's ever exceeded, requests fail until the next day; there's no overage charge on the free plan.
+- **Free Dictionary API:** free, with no key.
+
+Durability:
+- **Play data:** copied into git every 6 hours.
+- **Leaderboard rows:** pruned after 14 days.
+- **Collector rows:** pruned after 120 days.
+- **Schedules:** GitHub switches off scheduled workflows after 60 days without repo activity, so the Leaderboard check makes a tiny commit (`.github/keepalive`) whenever the repo has been quiet for 6 weeks.
+
 ### Setting up the collector (once)
 ```
 cd worker
@@ -49,7 +75,7 @@ npx wrangler d1 execute vowel-play-stats --remote --file schema.sql
 npx wrangler secret put EXPORT_TOKEN             # any long random string
 npx wrangler deploy                              # prints the worker's URL
 ```
-Then set `COLLECTOR` in `public/js/journal.js` to `<worker URL>/e`. Add two repository secrets: `STATS_URL` (the worker URL) and `STATS_TOKEN` (the same EXPORT_TOKEN). Test locally with `npx wrangler dev`, with `EXPORT_TOKEN=...` in `worker/.dev.vars`.
+Then set `COLLECTOR` in `public/js/journal.js` to `<worker URL>/e`. Add two repository secrets: `STATS_URL` (the worker URL) and `STATS_TOKEN` (the same EXPORT_TOKEN). The Play data and Leaderboard check workflows both use them. Test locally with `npx wrangler dev`, with `EXPORT_TOKEN=...` in `worker/.dev.vars`.
 
 ## The dictionary
 `tools/build-dictionary.mjs` merges:

@@ -94,11 +94,11 @@ function play(bot, mode) {
   let turns = 0, noWayOut = false, sparkSum = 0;
   const MAX_TURNS = 350, MAX_TIME = 60 * 30;
   while (!game.over && turns < MAX_TURNS && (mode === 'classic' || game.time < MAX_TIME)) {
+    const think = bot.think * (0.6 + Math.random() * 0.8);
     if (mode === 'action') {
-      const think = bot.think * (0.6 + Math.random() * 0.8);
-      for (let t = 0; t < think && !game.over; t += 0.1) game.tick(0.1);
+      for (let t = 0; t < think && !game.over; t += G.STEP || 0.1) game.tick(0.1);
       if (game.over) break;
-    }
+    } else if (game.advance) game.advance(think); // Classic: the combo battery runs on this clock
     const cands = candidates(game, bot.maxLen);
     const sp = sparkInfo(game);
     sparkSum += sp.length;

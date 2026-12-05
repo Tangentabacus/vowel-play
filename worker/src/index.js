@@ -6,11 +6,13 @@
    GET  /export?day=YYYY-MM-DD
                     Every record that last changed on that UTC day, one JSON object per line.
                     Needs "Authorization: Bearer <EXPORT_TOKEN>": the nightly GitHub Action uses it.
-   POST /score      { pid, mode, score, level } from the game: the player's score in a game
-                    today. Keeps each player's best per mode per UTC day.
+   POST /score      { pid, gid, mode, v, seed, hoards, log, score, level } from the game: a whole
+                    game, stored as pending. Nothing reaches the board until it's replayed.
+   GET  /pending    (token) Games waiting for the hourly replay check (tools/verify-runs.mjs).
+   POST /verdict    (token) The check's results; passed games go on the board.
    GET  /board?mode=classic|action&pid=...
-                    Today's top 10 for that mode (names are made from ids, see
-                    public/js/names.js), plus where this player stands.
+                    Today's checked top 10 for that mode (names are made from ids, see
+                    public/js/names.js), plus where this player stands and their score being checked.
    GET  /           A health check.
 
    Stored per record: what the game sent (after cleaning), the country the request came from
@@ -75,48 +77,95 @@ async function collect(req, env, origin) {
 }
 
 const ID = /^[a-z0-9]{6,20}$/;
+const GID = /^[a-z0-9]{6,20}-[a-z0-9]{1,8}$/;
+const BUILD = /^([0-9a-f]{8}|dev)$/;
 const MODES = ['classic', 'action'];
 const MAX_SCORE = 50_000_000;
+const MAX_RUN = 256 * 1024;
+const today = () => new Date().toISOString().slice(0, 10);
 
+// A game for the leaderboard: stored as pending until the hourly replay check passes it.
+// The score here is only a claim; the board shows nothing until the replay agrees.
 async function postScore(req, env, origin) {
   const headers = cors(origin);
   if (!origin) return new Response('origin not allowed', { status: 403 });
   const text = await req.text();
-  if (text.length > 2000) return new Response('too large', { status: 413, headers });
+  if (text.length > MAX_RUN) return new Response('too large', { status: 413, headers });
   let b;
   try { b = JSON.parse(text); } catch { return new Response('bad json', { status: 400, headers }); }
   const score = Math.round(+b?.score), level = Math.round(+b?.level);
-  if (!ID.test(b?.pid || '') || !MODES.includes(b?.mode) || !(score > 0 && score <= MAX_SCORE) || !(level >= 1 && level <= 500)) {
-    return new Response('bad score', { status: 400, headers });
-  }
-  const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
-  await env.DB.prepare(`INSERT INTO daily (day, mode, pid, score, level, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-    ON CONFLICT (day, mode, pid) DO UPDATE SET score = excluded.score, level = excluded.level, updated = excluded.updated
-    WHERE excluded.score > daily.score`).bind(day, b.mode, b.pid, score, level, now).run();
+  const ok = ID.test(b?.pid || '') && GID.test(b?.gid || '') && b.gid.startsWith(b.pid + '-') && MODES.includes(b?.mode)
+    && BUILD.test(b?.v || '') && Number.isInteger(b?.seed) && Array.isArray(b?.log) && b.log.length <= 5000
+    && b.hoards && typeof b.hoards === 'object' && score > 0 && score <= MAX_SCORE && level >= 1 && level <= 500;
+  if (!ok) return new Response('bad run', { status: 400, headers });
+  const run = JSON.stringify({ seed: b.seed, mode: b.mode, v: b.v, hoards: b.hoards, log: b.log, score, level });
+  await env.DB.prepare(`INSERT INTO runs (gid, pid, day, mode, score, level, v, body, status, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', ?9)
+    ON CONFLICT (gid) DO UPDATE SET day = excluded.day, score = excluded.score, level = excluded.level, v = excluded.v, body = excluded.body,
+      status = 'pending', reason = NULL, updated = excluded.updated
+    WHERE excluded.score > runs.score AND runs.pid = excluded.pid AND runs.status != 'bad'`)
+    .bind(b.gid, b.pid, today(), b.mode, score, level, b.v, run, Date.now()).run();
   return board(env, b.mode, b.pid, headers);
 }
 
+// Today's checked top 10, plus where this player stands (and their best score still being checked).
 async function board(env, mode, pid, headers) {
-  const day = new Date().toISOString().slice(0, 10);
-  const [top, me, total] = await env.DB.batch([
+  const day = today();
+  const [top, me, total, pend] = await env.DB.batch([
     env.DB.prepare('SELECT pid, score, level FROM daily WHERE day = ?1 AND mode = ?2 ORDER BY score DESC, updated ASC LIMIT 10').bind(day, mode),
     env.DB.prepare(`SELECT score, level, (SELECT COUNT(*) FROM daily d2 WHERE d2.day = ?1 AND d2.mode = ?2 AND
       (d2.score > d.score OR (d2.score = d.score AND d2.updated < d.updated))) + 1 AS rank
       FROM daily d WHERE day = ?1 AND mode = ?2 AND pid = ?3`).bind(day, mode, pid),
     env.DB.prepare('SELECT COUNT(*) AS n FROM daily WHERE day = ?1 AND mode = ?2').bind(day, mode),
+    env.DB.prepare(`SELECT score, level, (SELECT COUNT(*) FROM daily d WHERE d.day = ?1 AND d.mode = ?2 AND d.score > r.score AND d.pid != ?3) + 1 AS rank
+      FROM runs r WHERE pid = ?3 AND day = ?1 AND mode = ?2 AND status = 'pending' ORDER BY score DESC LIMIT 1`).bind(day, mode, pid),
   ]);
-  const you = me.results[0] || null;
+  const you = me.results[0] || null, p = pend.results[0] || null;
   const body = {
     day, mode, total: total.results[0]?.n || 0,
-    you: you ? { rank: you.rank, score: you.score, level: you.level, name: playerName(pid) } : { name: playerName(pid) },
+    you: {
+      name: playerName(pid),
+      ...(you ? { rank: you.rank, score: you.score, level: you.level } : {}),
+      ...(p && (!you || p.score > you.score) ? { pending: p.score, pendingLevel: p.level, pendingRank: p.rank } : {}),
+    },
     top: top.results.map((r, i) => ({ rank: i + 1, name: playerName(r.pid), score: r.score, level: r.level, you: r.pid === pid })),
   };
   return new Response(JSON.stringify(body), { headers: { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 
+const authed = (req, env) => sameSecret((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.EXPORT_TOKEN);
+
+// For the checker: games waiting to be replayed (oldest first).
+async function pending(req, env) {
+  if (!authed(req, env)) return new Response('unauthorized', { status: 401 });
+  const { results } = await env.DB.prepare(`SELECT gid, pid, day, mode, score, level, v, body FROM runs WHERE status = 'pending' ORDER BY updated LIMIT 300`).all();
+  return new Response(JSON.stringify(results.map((r) => ({ ...r, body: undefined, run: JSON.parse(r.body) }))), { headers: { 'content-type': 'application/json' } });
+}
+
+// From the checker: [{ gid, score, ok, reason }]. A passed game goes on the board (if it's that
+// player's best today in that mode); a failed one never does.
+async function verdict(req, env) {
+  if (!authed(req, env)) return new Response('unauthorized', { status: 401 });
+  const list = await req.json();
+  const now = Date.now(), stmts = [];
+  for (const v of Array.isArray(list) ? list.slice(0, 500) : []) {
+    if (!GID.test(v?.gid || '')) continue;
+    const score = Math.round(+v.score);
+    // only settle the version that was checked; a newer, longer copy stays pending
+    stmts.push(env.DB.prepare(`UPDATE runs SET status = ?2, reason = ?3 WHERE gid = ?1 AND score = ?4 AND status = 'pending'`)
+      .bind(v.gid, v.ok ? 'ok' : 'bad', String(v.reason || '').slice(0, 120), score));
+    if (v.ok) {
+      stmts.push(env.DB.prepare(`INSERT INTO daily (day, mode, pid, score, level, updated)
+        SELECT day, mode, pid, score, level, ?2 FROM runs WHERE gid = ?1 AND score = ?3 AND status = 'ok'
+        ON CONFLICT (day, mode, pid) DO UPDATE SET score = excluded.score, level = excluded.level, updated = excluded.updated
+        WHERE excluded.score > daily.score`).bind(v.gid, now, score));
+    }
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  return new Response(JSON.stringify({ settled: stmts.length }), { headers: { 'content-type': 'application/json' } });
+}
+
 async function exportDay(req, env, url) {
-  const auth = req.headers.get('authorization') || '';
-  if (!sameSecret(auth.replace(/^Bearer\s+/i, ''), env.EXPORT_TOKEN)) return new Response('unauthorized', { status: 401 });
+  if (!authed(req, env)) return new Response('unauthorized', { status: 401 });
   const day = url.searchParams.get('day') || '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return new Response('day=YYYY-MM-DD', { status: 400 });
   const { results } = await env.DB.prepare('SELECT day, updated, body FROM rec WHERE day = ?1 ORDER BY updated').bind(day).all();
@@ -132,6 +181,8 @@ export default {
       if (req.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
       if (req.method === 'POST' && url.pathname === '/e') return await collect(req, env, origin);
       if (req.method === 'POST' && url.pathname === '/score') return await postScore(req, env, origin);
+      if (req.method === 'GET' && url.pathname === '/pending') return await pending(req, env);
+      if (req.method === 'POST' && url.pathname === '/verdict') return await verdict(req, env);
       if (req.method === 'GET' && url.pathname === '/board') {
         const mode = url.searchParams.get('mode'), pid = url.searchParams.get('pid') || '';
         if (!MODES.includes(mode) || !ID.test(pid)) return new Response('mode and pid needed', { status: 400, headers: cors(origin) });
@@ -148,5 +199,6 @@ export default {
   async scheduled(event, env) {
     await env.DB.prepare('DELETE FROM rec WHERE updated < ?1').bind(Date.now() - KEEP_DAYS * 864e5).run();
     await env.DB.prepare('DELETE FROM daily WHERE updated < ?1').bind(Date.now() - 14 * 864e5).run();
+    await env.DB.prepare('DELETE FROM runs WHERE updated < ?1').bind(Date.now() - 14 * 864e5).run();
   },
 };
