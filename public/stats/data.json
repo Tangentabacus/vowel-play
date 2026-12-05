@@ -1,5 +1,5 @@
 {
- "through": "2026-12-04",
+ "through": "2026-12-05",
  "players": 0,
  "newThisWeek": 0,
  "active": {
@@ -27,11 +27,6 @@
   }
  },
  "daily": [
-  {
-   "day": "2026-11-05",
-   "active": 0,
-   "fresh": 0
-  },
   {
    "day": "2026-11-06",
    "active": 0,
@@ -176,6 +171,11 @@
    "day": "2026-12-04",
    "active": 0,
    "fresh": 0
+  },
+  {
+   "day": "2026-12-05",
+   "active": 0,
+   "fresh": 0
   }
  ],
  "funnel": [
@@ -267,6 +267,12 @@
   "scramblesPerGame": null,
   "bonusGames": null,
   "stashPerGame": null
+ },
+ "combo": {
+  "gamesWithOverdrive": null,
+  "overdrivesPerGame": null,
+  "medBestChain": null,
+  "hintedGames": null
  },
  "intro": {
   "shown": 0,

@@ -1,4 +1,4 @@
-import { Game, ROWS, POINTS, GEMS, levelTarget, isAdjacent } from './game.js';
+import { Game, ROWS, POINTS, GEMS, levelTarget, isAdjacent, neighbors } from './game.js';
 import { Dictionary } from './dict.js';
 import { store, freshStats } from './store.js';
 import { Sfx } from './audio.js';
@@ -94,6 +94,8 @@ const lastPointer = { x: 0, y: 0, t: -1e9 };
 let bubbleTimer = 0;
 let lastSave = 0;
 let lastFuseSecond = -1;
+let tipFreeze = 0;     // Action: the clock waits while Sprocket points out the first spark
+const hint = { clock: 0, ids: null };
 
 
 function show(id) {
@@ -145,6 +147,8 @@ function paintTile(el, t, sel) {
   const cls = ['tile', 'k-' + t.kind];
   if (sel) cls.push('sel');
   if (t.warned) cls.push('warned');
+  const hi = hint.ids ? hint.ids.indexOf(t.id) : -1;
+  if (hi >= 0) { cls.push('hint'); el.style.setProperty('--i', hi); }
   for (const f of el._fx) cls.push(f);
   if (el.classList.contains('no-anim')) cls.push('no-anim');
   const name = cls.join(' ');
@@ -220,6 +224,10 @@ function render() {
 function drawPath() {
   const pts = game.selectedTiles().map(({ c, r }) => center(c, r).join(','));
   pathLine.setAttribute('points', pts.length > 1 ? pts.join(' ') : '');
+  // the hint's path, if its tiles are all still there
+  const hp = hint.ids ? hint.ids.map((id) => game.find(id)) : [];
+  if (hint.ids && hp.some((p) => !p)) hint.ids = null;
+  $('#hintLine').setAttribute('points', hint.ids ? hp.map(({ c, r }) => center(c, r).join(',')).join(' ') : '');
 }
 
 function updateWord() {
@@ -230,10 +238,11 @@ function updateWord() {
   board.classList.toggle('valid', valid);
   const hot = game.over ? [] : game.sparks().filter((p) => p.t.warned);
   bar.classList.toggle('danger', hot.length > 0);
-  const hint = !hot.length ? 'Tap, drag, or type letters'
+  const howTo = hint.ids ? 'Try the glowing tiles' : (settings.turns || 0) < 10 ? 'Tap, drag, or type letters' : '';
+  const note = !hot.length ? howTo
     : game.mode === 'classic' ? '⚡ Spark on the bottom! Use it now'
     : `⚡ Spark on the bottom! ${Math.max(0, Math.ceil(Math.min(...hot.map((p) => p.t.deadline ?? game.time + 10)) - game.time))}s to use it`;
-  $('#word').innerHTML = word ? esc(word) : `<span class="hint">${hint}</span>`;
+  $('#word').innerHTML = word ? esc(word) : `<span class="hint">${note}</span>`;
   $('#wordScore').textContent = valid ? '+' + fmt(game.scoreFor(game.selectedTiles())) : '';
   $('#submitBtn').disabled = !valid;
 }
@@ -297,23 +306,30 @@ function baseMood() {
   let m = 'idle';
   if (game.over) m = 'sad';
   else if (game.sparks().some((p) => p.t.warned)) m = 'panic';
+  else if (combo.over > 0) m = 'overdrive';
   else {
     const w = game.currentWord();
     if (w.length >= 6 && game.isValid(w)) m = 'excited';
     else if (w.length >= 5) m = 'focus';
+    else if (combo.charge >= 60) m = 'charged';
     else if (bot.hype >= 75) m = 'pumped';
     else if (bot.hype <= 18) m = 'meh';
   }
   bot.setBase(m);
 }
 function mood(m, ms = 1200) { bot.react(m, ms); }
-function say(kind, text) {
+let bubbleUntil = 0;
+function say(kind, text, ms = 3000) {
   const b = $('#bubble');
+  // a quick quip never cuts off a tip or a hint that's still being read
+  if (ms <= 3000 && performance.now() < bubbleUntil) return;
   b.textContent = text || pick(QUIPS[kind]);
   b.classList.remove('pop', 'show'); void b.offsetWidth; b.classList.add('pop', 'show');
   clearTimeout(bubbleTimer);
-  bubbleTimer = setTimeout(() => b.classList.remove('show'), 3000);
+  bubbleUntil = ms > 3000 ? performance.now() + ms - 500 : 0;
+  bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
 }
+function hush() { clearTimeout(bubbleTimer); bubbleUntil = 0; $('#bubble').classList.remove('show'); }
 
 // ---------- fx ----------
 function toast(text, cls = '') {
@@ -368,9 +384,14 @@ async function startGame(mode, resume, why) {
   show('game');
   bot.setHype(35);
   streak = 0; shortStreak = 0;
+  resetCombo();
+  clearHint();
   bot.poke();
   bot.react('wave', 1500);
+  if (!saved) { settings.games = (settings.games || 0) + 1; store.set('settings', settings); }
+  if (settings.turns == null) { settings.turns = stats.words || 0; store.set('settings', settings); } // players from before hints count as experienced
   if (!saved && Date.now() - (window.__introEnd || 0) < 2500) { /* keep the skip line up */ }
+  else if ((settings.games || 0) <= 2 && !saved) say(undefined, 'Link touching letters into words. Quick words charge my battery, and keep the ⚡ sparks off the bottom!', 6500);
   else say('start', saved ? 'Welcome back! Right where you left it.' : undefined);
   updateHUD();
   requestAnimationFrame(layout);
@@ -641,6 +662,12 @@ function submit() {
   journal.track('word', { len: res.word.length, input: inputMode, sparks: sparksUsed, gems: res.gems, score: game.score });
   if (res.bonusWord) journal.track('bonus');
   inputMode = 'tap';
+  settings.turns = (settings.turns || 0) + 1;
+  store.set('settings', settings);
+  clearHint(true);
+  for (const el of board.querySelectorAll('.tip-label')) el.remove();
+  const doubled = comboWord(res);
+  journal.track('chain', { chain: combo.chain });
 
   // fx
   sfx.word(res.word.length);
@@ -649,6 +676,16 @@ function submit() {
   floatText('+' + fmt(res.points), wb.left + wb.width / 2, wb.top + wb.height / 2, res.extras.length ? '#8ef4d3' : undefined);
   res.extras.forEach((e, i) => setTimeout(() => toast(`${e.label}  +${fmt(e.points)}`, e.label.includes('complete') || e.label.startsWith('Bonus') ? 'gold' : 'good'), 150 + i * 220));
   const sc = $('#score'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump');
+  if (doubled) {
+    game.addBonus(doubled);
+    setTimeout(() => floatText(`×2  +${fmt(doubled)}`, wb.left + wb.width / 2, wb.top + wb.height / 2 - 26, '#bff6ff'), 180);
+  } else if (combo.chain >= 2) {
+    const br = $('#battery').getBoundingClientRect();
+    floatText(`Chain ×${combo.chain}`, br.left + br.width / 2, br.top, '#9dffea');
+    sfx.charge(combo.chain);
+  }
+  bumpBattery();
+  if (combo.charge >= 100 && !combo.over) setTimeout(overdrive, 260);
 
   // Sprocket's reaction scales with how well you're doing.
   const n = res.word.length;
@@ -658,7 +695,8 @@ function submit() {
   if (res.bonusWord) { mood('love', 2000); say('bonus'); }
   else if (n >= 8 || res.points >= 1000) { mood('ecstatic', 1700); say('epic'); }
   else if (n >= 6) { mood('happy', 1500); say(bot.hype >= 80 ? 'onfire' : 'great'); }
-  else if (streak >= 3) { mood('happy', 1200); say(undefined, `Combo ×${streak}! ${pick(QUIPS.combo)}`); }
+  else if (combo.chain >= 3 && !combo.over) { mood('charged', 1200); say('chargeUp'); }
+  else if (streak >= 3) { mood('happy', 1200); say(undefined, `${streak} long words in a row! ${pick(QUIPS.streak)}`); }
   else if (sparksUsed) { mood('happy', 1100); say('grounded'); }
   else if (n === 5) { mood('impressed', 1000); if (Math.random() < 0.5) say('good'); }
   else if (shortStreak >= 3) { mood('meh', 1500); say('shortStreak'); }
@@ -693,6 +731,7 @@ function clearSelection() {
 function scramble() {
   if (!canPlay()) return;
   game.scramble();
+  clearHint(true);
   stats.scrambles++;
   journal.track('scramble');
   lastKey = '';
@@ -713,7 +752,8 @@ function onGameEvent(type, data) {
     case 'sparkSpawn':
       journal.track('spark');
       sfx.spark();
-      if (Math.random() < 0.5) say('spark');
+      if (!settings.sparkTip && !intro) { settings.sparkTip = true; store.set('settings', settings); setTimeout(() => sparkTip(data.id), 650); }
+      else if (Math.random() < 0.5) say('spark');
       { const p = game.find(data.id); if (p) bot.glance(tileScreenPoint(p), 1400); }
       mood('alarm', 800);
       break;
@@ -812,6 +852,8 @@ function zapRobot() {
 }
 
 function endGame() {
+  combo.over = 0; combo.charge = 0; combo.chain = 0; renderCombo();
+  clearHint();
   zapRobot();
   setTimeout(() => sfx.gameOver(), 900);
   bot.setBase('sad');
@@ -827,6 +869,173 @@ function endGame() {
   save();
   const missed = game.bestOnBoard();
   setTimeout(() => openGameOver(records, missed), 1100);
+}
+
+// ---------- combo battery ----------
+// Words made in quick succession charge Sprocket's battery (its chest LEDs and the meter under
+// it). The charge holds for a moment after each word, then burns off, like a fighting-game combo
+// meter. A full battery sets off OVERDRIVE: a burst of points toward the next level, then double
+// points for a few seconds. Only time spent actually playing counts.
+const COMBO = {
+  quick: 7,          // seconds: a word this soon after the last one keeps the chain going
+  hold: 3,           // seconds the charge holds after a word...
+  drain: 8,          // ...then it burns off this much per second
+  gain: { 3: 11, 4: 17, 5: 23, 6: 29, 7: 35 }, gainLong: 42, // charge per word, by length
+  chainBonus: 0.2,   // each link in a chain adds 20% more charge (up to 5 links)
+  coldStart: 0.75,   // the first word of a chain charges a bit less
+  overdriveSec: 9,   // seconds of double points
+  payout: 0.6,       // the burst: this share of the current level's target
+};
+const combo = { charge: 0, chain: 0, since: 99, over: 0, shown: '' };
+
+function resetCombo() { Object.assign(combo, { charge: 0, chain: 0, since: 99, over: 0, shown: '' }); renderCombo(); }
+
+// A word was made: charge up (or, in overdrive, return the extra points to add).
+function comboWord(res) {
+  const quick = combo.since <= COMBO.quick;
+  combo.chain = quick ? combo.chain + 1 : 1;
+  combo.since = 0;
+  if (combo.over > 0) return res.points;
+  const n = res.word.length;
+  const g = (COMBO.gain[n] ?? COMBO.gainLong) * (combo.chain > 1 ? 1 + COMBO.chainBonus * Math.min(combo.chain - 1, 5) : COMBO.coldStart);
+  combo.charge = Math.min(100, combo.charge + g);
+  renderCombo();
+  return 0;
+}
+
+function tickCombo(dt) {
+  combo.since += dt;
+  if (combo.over > 0) {
+    combo.over -= dt;
+    combo.charge = Math.max(0, (100 * combo.over) / COMBO.overdriveSec);
+    if (combo.over <= 0) { combo.over = 0; combo.charge = 0; combo.chain = 0; bot.react('happy', 900); }
+  } else if (combo.charge > 0 && combo.since > COMBO.hold) {
+    combo.charge = Math.max(0, combo.charge - COMBO.drain * dt);
+    if (!combo.charge) combo.chain = 0;
+  }
+  renderCombo();
+}
+
+function renderCombo() {
+  const over = combo.over > 0;
+  const c = Math.round(combo.charge);
+  const chainOn = combo.chain >= 2 && combo.since <= COMBO.quick;
+  const key = `${c}|${over}|${chainOn ? combo.chain : 0}`;
+  if (key === combo.shown) return;
+  combo.shown = key;
+  bot.setCharge(c, over);
+  const bat = $('#battery');
+  bat.style.setProperty('--charge', (c / 100).toFixed(3));
+  bat.classList.toggle('over', over);
+  bat.classList.toggle('hot', !over && c >= 60);
+  bat.setAttribute('aria-valuenow', c);
+  $('#comboLabel').textContent = over ? '×2!' : chainOn ? `×${combo.chain}` : '';
+  document.documentElement.style.setProperty('--combo', (over ? 1 : c / 100).toFixed(2));
+  $('#bg').classList.toggle('overdrive', over);
+  board.classList.toggle('overdrive', over);
+  $('#boardWrap').classList.toggle('overdrive', over);
+  baseMood();
+}
+function bumpBattery() { const b = $('#battery'); b.classList.remove('gain'); void b.offsetWidth; b.classList.add('gain'); }
+
+function overdrive() {
+  if (!game || game.over || combo.over > 0 || !$('#game').classList.contains('active')) return;
+  const g = game;
+  combo.over = COMBO.overdriveSec;
+  combo.charge = 100;
+  const pts = Math.round((levelTarget(g.level) * COMBO.payout) / 10) * 10;
+  journal.track('overdrive');
+  sfx.overdrive();
+  bot.react('overdrive', 1800);
+  say('overdrive');
+  const banner = document.createElement('div');
+  banner.className = 'od-banner';
+  banner.innerHTML = `<b>OVERDRIVE!</b><span>+${fmt(pts)} · double points for ${COMBO.overdriveSec}s</span>`;
+  $('#fx').append(banner);
+  setTimeout(() => banner.remove(), 2000);
+  document.body.classList.remove('od-flash'); void document.body.offsetWidth; document.body.classList.add('od-flash');
+  // the battery dumps its charge into the level bar
+  const r = $('.game-mascot').getBoundingClientRect(), l = $('#levelBar').parentElement.getBoundingClientRect();
+  const from = { x: r.left + r.width / 2, y: r.top + r.height * 0.72 };
+  for (let i = 0; i < 3; i++) lightning(from, { x: l.left + l.width * (0.25 + i * 0.25), y: l.top + l.height / 2 }, i * 110);
+  setTimeout(() => {
+    if (game !== g || g.over) return;
+    g.addBonus(pts);
+    const lc = $('.level-card'); lc.classList.remove('surged'); void lc.offsetWidth; lc.classList.add('surged');
+    updateHUD();
+    save();
+  }, 380);
+  renderCombo();
+}
+
+// ---------- the first spark: Sprocket points it out ----------
+function sparkTip(id) {
+  if (!game || game.over) return;
+  const p = game.find(id);
+  if (!p) return;
+  const el = tileEls.get(id);
+  if (el) {
+    addFx(el, 'tip', 7000);
+    const label = document.createElement('div');
+    label.className = 'tip-label';
+    label.textContent = 'Spark!';
+    el.append(label);
+    setTimeout(() => label.remove(), 7000);
+  }
+  bot.glance(tileScreenPoint(p), 4500);
+  mood('alarm', 1300);
+  say(undefined, "See that ⚡ spark? Each turn it burns the tile below it and sinks. If it hits the bottom, it zaps me and it's game over! Use it in a word to clear it.", 8000);
+  if (game.mode === 'action') tipFreeze = performance.now() + 4500;
+}
+
+// ---------- hints for new players ----------
+// If a turn drags on, Sprocket lights up a word: after 5s for the first two words a player ever
+// makes, 10s up to their 5th, 30s up to their 10th, and never after that.
+const hintDelay = () => { const n = settings.turns || 0; return n < 2 ? 5 : n < 5 ? 10 : n < 10 ? 30 : null; };
+function tickHint(dt) {
+  if (hint.ids || intro) return;
+  const limit = hintDelay();
+  if (limit == null) return;
+  hint.clock += dt;
+  if (hint.clock >= limit) showHint();
+}
+// A word to suggest: one that uses a spark on the bottom if there is one, otherwise an
+// easy-to-see 4-5 letter word.
+function findHint() {
+  const found = [];
+  const visit = (c, r, path, str) => {
+    if (str.length >= 3 && dict.has(str)) found.push(path.slice());
+    if (str.length >= 6 || !dict.hasPrefix(str) || found.length > 600) return;
+    for (const [nc, nr] of neighbors(c, r)) {
+      const t = game.cols[nc][nr];
+      if (path.includes(t.id)) continue;
+      path.push(t.id); visit(nc, nr, path, str + t.ch); path.pop();
+    }
+  };
+  for (const { t, c, r } of game.tiles()) visit(c, r, [t.id], t.ch);
+  if (!found.length) return null;
+  const hot = game.sparks().filter((p) => p.t.warned).map((p) => p.t.id);
+  const withHot = found.filter((p) => p.some((id) => hot.includes(id)));
+  const comfy = found.filter((p) => p.length >= 4 && p.length <= 5);
+  return pick(withHot.length ? withHot : comfy.length ? comfy : found);
+}
+function showHint() {
+  hint.clock = 0;
+  const path = findHint();
+  if (!path) return;
+  hint.ids = path;
+  journal.track('hint');
+  say(undefined, (settings.turns || 0) < 2
+    ? 'Psst! Tap the glowing tiles in order, then tap the last one again.'
+    : pick(QUIPS.hint), 6000);
+  bot.glance(tileScreenPoint(game.find(path[0])), 1500);
+  render();
+}
+function clearHint(silent) {
+  hint.clock = 0;
+  if (!hint.ids) return;
+  hint.ids = null;
+  if (!silent && game) render();
 }
 
 // ---------- input: pointer ----------
@@ -938,7 +1147,8 @@ function loop(ts) {
   bot.tick(ts);
   menuBot.tick(ts);
   journal.tick(dt, canPlay() && !paused);
-  if (!game || game.mode !== 'action' || game.over || paused || !canPlay()) return;
+  if (canPlay() && !paused) { tickCombo(dt); tickHint(dt); }
+  if (!game || game.mode !== 'action' || game.over || paused || !canPlay() || ts < tipFreeze) return;
   const changed = game.tick(dt);
   if (game.over) return;
   if (changed) render();
@@ -1031,6 +1241,8 @@ function openHowTo() {
       <li><b>Classic:</b> use it in your very next word, or it zaps Sprocket and the game is over.</li>
       <li><b>Action:</b> sparks drop and surge on a clock, and you have 10 seconds once one reaches the bottom.</li>
     </ul>
+    <h3>The combo battery</h3>
+    <p>Make words quickly, one after another, to charge Sprocket's battery (its chest lights and the meter under it). Each quick word in a chain charges it more. The charge holds for a moment after each word, then burns off. Fill it to set off <b>OVERDRIVE</b>: a big burst of points toward the next level, then double points for ${COMBO.overdriveSec} seconds.</p>
     <h3>Sprocket &amp; bonuses</h3>
     <ul>
       <li>Tap <b>Sprocket</b> the robot to reshuffle the whole board. Careful: sparks rush in. Sprocket watches the board, cheers your big words and gets bored if you leave it hanging.</li>
@@ -1163,5 +1375,5 @@ document.addEventListener('click', (e) => {
 refreshMenu();
 
 // Handy for debugging from the console.
-Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot, journal }) });
+Object.defineProperty(window, "vowelPlay", { get: () => ({ game, stats, render, submit, bot, journal, combo, hint, settings, overdrive }) });
 

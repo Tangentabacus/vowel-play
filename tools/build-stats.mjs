@@ -205,6 +205,11 @@ const S = {
   sparks: { drops, grounded, groundedShare: pct(grounded, drops), perGame: perGame((g) => g.drops), groundedPerGame: perGame((g) => g.grounded) },
   gems: { made: gemsMade, used: gemsUsed },
   extras: { scramblesPerGame: perGame((g) => g.scr), bonusGames: pct(played.filter((g) => g.bonus > 0).length, played.length), stashPerGame: perGame((g) => g.stash) },
+  combo: {
+    gamesWithOverdrive: pct(played.filter((g) => g.od > 0).length, played.length), overdrivesPerGame: perGame((g) => g.od || 0),
+    medBestChain: perGame((g) => g.chain || 0),
+    hintedGames: pct(played.filter((g) => g.hints > 0).length, played.length),
+  },
   intro: { ...intro, watchedThenWord: pct(introWatched.word, introWatched.n), skippedThenWord: pct(introSkipped.word, introSkipped.n), watchedBack: pct(introWatched.back, introWatched.n), skippedBack: pct(introSkipped.back, introSkipped.n) },
   ui: uiUse, audience, health, versions,
 };
@@ -301,6 +306,10 @@ ${tile(fmt(games.length), 'games')}${tile(fmt(S.words.total), 'words made')}${ti
     <li>${fmt(S.sparks.drops)} appeared, ${fmt(S.sparks.grounded)} grounded in a word (${fmt(S.sparks.groundedShare, '%')})</li>
     <li>Median per game: ${fmt(S.sparks.perGame)} appeared, ${fmt(S.sparks.groundedPerGame)} grounded</li>
     <li>Median reshuffles per game: ${fmt(S.extras.scramblesPerGame)}</li></ul></section>
+  <section><h2>Combo battery and hints</h2><ul class="facts">
+    <li>${fmt(S.combo.gamesWithOverdrive, '%')} of games hit OVERDRIVE (median ${fmt(S.combo.overdrivesPerGame)} per game)</li>
+    <li>Median longest chain of quick words: ${fmt(S.combo.medBestChain)}</li>
+    <li>${fmt(S.combo.hintedGames, '%')} of games got a hint from Sprocket</li></ul></section>
   <section><h2>Gems and extras</h2>${bars(S.gems.made, { label: (k) => (GEM_LABEL[k] || k) + ' made' })}${bars(S.gems.used, { label: (k) => (GEM_LABEL[k] || k) + ' spent' })}
     <p class="note">${fmt(S.extras.bonusGames, '%')} of games found a Bonus Word · median ${fmt(S.extras.stashPerGame)} stashes unlocked per game.</p></section>
   <section><h2>The first-play intro</h2><ul class="facts">

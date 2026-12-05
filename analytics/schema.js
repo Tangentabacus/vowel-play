@@ -80,6 +80,9 @@ export const FIELDS = {
     lvw: T.list(100, 1e5),                   // words made when each level was reached
     end: T.oneOf(ENDS),                      // open = still going, or closed mid-game
     sparks: T.int(50),                       // sparks on the board right now
+    chain: T.int(1e4),                       // longest combo chain (words in quick succession)
+    od: T.int(1e4),                          // overdrives (combo battery filled)
+    hints: T.int(1e4),                       // hints Sprocket gave
   },
   e: {
     sid: T.id,

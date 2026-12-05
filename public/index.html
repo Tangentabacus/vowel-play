@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="bg" aria-hidden="true"><div class="bg-sweep"></div><div class="bg-wave"></div><div class="bg-wave two"></div><div class="bg-level"></div></div>
+  <div id="bg" aria-hidden="true"><div class="bg-sweep"></div><div class="bg-wave"></div><div class="bg-wave two"></div><div class="bg-level"></div><div class="bg-charge"></div></div>
 
   <!-- ================= MENU ================= -->
   <main id="menu" class="screen active">
@@ -64,8 +64,13 @@
     <div class="play">
       <aside class="side">
         <div class="card mascot-card">
-          <button class="mascot game-mascot" data-action="scramble" title="Tap Sprocket to reshuffle the board (sparks rush in!)" aria-label="Reshuffle the board"></button>
-          <div class="bubble" id="bubble">Link letters. Make words. Ground the sparks before they zap me.</div>
+          <div class="bot-col">
+            <button class="mascot game-mascot" data-action="scramble" title="Tap Sprocket to reshuffle the board (sparks rush in!)" aria-label="Reshuffle the board"></button>
+            <div class="battery" id="battery" role="meter" aria-label="Combo battery" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" title="Combo battery: make words quickly to charge it">
+              <div class="cell"><i></i></div><span class="nub"></span><b id="comboLabel"></b>
+            </div>
+          </div>
+          <div class="bubble" id="bubble" aria-live="polite"></div>
         </div>
 
         <div class="card level-card">
@@ -94,7 +99,7 @@
         </div>
         <div class="board-wrap" id="boardWrap">
           <div class="board" id="board">
-            <svg class="path" id="path"><polyline id="pathLine" /></svg>
+            <svg class="path" id="path"><polyline id="hintLine" class="hint-line" /><polyline id="pathLine" /></svg>
           </div>
         </div>
         <div class="controls">

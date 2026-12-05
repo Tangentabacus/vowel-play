@@ -67,6 +67,14 @@ export class Sfx {
   zap() { this.tone(70, { dur: 0.8, type: 'sawtooth', vol: 0.16, slide: 1.6 }); for (let i = 0; i < 10; i++) this.noise({ at: i * 0.06, dur: 0.07, vol: 0.4, freq: 2000 + Math.random() * 5000, q: 1.5 }); this.tone(1400, { at: 0.05, dur: 0.6, type: 'square', vol: 0.05, slide: 0.15 }); }
   scramble() { for (let i = 0; i < 6; i++) this.noise({ at: i * 0.05, dur: 0.08, vol: 0.18, freq: 1200 + i * 300, q: 3 }); }
   levelUp() { [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => this.tone(523 * Math.pow(2, s / 12), { at: i * 0.08, dur: 0.22, type: 'triangle', vol: 0.3 })); }
+  // a combo link: a rising electric blip, higher with each link
+  charge(chain) { const f = 520 * Math.pow(2, Math.min(chain, 9) / 12); this.tone(f, { dur: 0.09, type: 'square', vol: 0.07 }); this.tone(f * 1.5, { at: 0.06, dur: 0.12, type: 'triangle', vol: 0.12 }); this.noise({ dur: 0.05, vol: 0.12, freq: 5000, q: 2 }); }
+  // battery full: a big power-up sweep
+  overdrive() {
+    this.tone(160, { dur: 0.55, type: 'sawtooth', vol: 0.12, slide: 8 });
+    [0, 4, 7, 12, 16, 19, 24].forEach((s, i) => this.tone(659 * Math.pow(2, s / 12), { at: 0.3 + i * 0.05, dur: 0.2, type: 'square', vol: 0.06 }));
+    for (let i = 0; i < 6; i++) this.noise({ at: 0.35 + i * 0.05, dur: 0.06, vol: 0.22, freq: 3000 + Math.random() * 4000, q: 1.5 });
+  }
   alarm() { this.tone(880, { dur: 0.1, type: 'square', vol: 0.08 }); }
   gameOver() { [7, 4, 0, -5].forEach((s, i) => this.tone(392 * Math.pow(2, s / 12), { at: i * 0.16, dur: 0.35, type: 'triangle', vol: 0.3 })); }
 }

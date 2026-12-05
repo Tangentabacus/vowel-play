@@ -22,6 +22,8 @@ Sparks are always vowels and drop into random columns. The drop rate starts low 
 - Big, high-contrast tiles: every letter is at least 4.5:1 against its tile, and special tiles carry a shape marker (● ▲ ◆ ★ ⚡) so colour is never the only cue
 - Works on iPhone (portrait and landscape; add to Home Screen for full-screen play), Android and desktop
 - A ~20-second scripted intro on first play (tap anywhere to skip; replay it from How to play)
+- **Combo battery**: quick words in a row charge Sprocket's battery; it holds briefly, then burns off. A full battery sets off OVERDRIVE (a burst worth 60% of the level's target, then double points for 9 seconds), with the background crackling as it charges
+- New-player help: Sprocket points out the first spark that lands, and lights up a playable word if a turn drags on (after 5s for a player's first two words, 10s up to their 5th, 30s up to their 10th, then never). Gem tiles shimmer so they get noticed
 - Tap, drag, or type
 
 ## Play data and public stats

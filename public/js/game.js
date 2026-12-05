@@ -263,6 +263,13 @@ export class Game {
     return result;
   }
 
+  // Points from outside a word (the combo battery's overdrive). Counts toward the level too.
+  addBonus(points) {
+    if (this.over || !(points > 0)) return false;
+    this.score += points;
+    return this.addProgress(points);
+  }
+
   addProgress(points) {
     this.progress += points;
     let leveled = false;

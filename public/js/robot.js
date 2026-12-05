@@ -98,6 +98,8 @@ const MOODS = {
   startle:   { eyes: 'wide',    mouth: 'o',     face: '#ffffff', anim: 'startle', fx: 'bang' },
   zapped:    { eyes: 'x',       mouth: 'wave',  face: '#fff36b', anim: 'zap', fx: 'bolts', alarm: 1 },
   wave:      { eyes: 'happy',   mouth: 'smile', face: '#6ff3ff', anim: 'hover', act: 'wave', blush: 1 },
+  charged:   { eyes: 'happy',   mouth: 'grin',  face: '#9dffea', anim: 'bounce', blush: 1 },
+  overdrive: { eyes: 'star',    mouth: 'grin',  face: '#bff6ff', anim: 'overdrive', fx: 'bolts', rainbow: 1, blush: 1 },
 };
 
 const IDLE_ACTS = ['wave', 'notes', 'antenna', 'scan', 'peek', 'blink2'];
@@ -148,7 +150,7 @@ export class Robot {
     return this.base;
   }
   // Never doze off mid-crisis or mid-word.
-  canBeBored() { return !['panic', 'sad', 'excited', 'focus'].includes(this.base); }
+  canBeBored() { return !['panic', 'sad', 'excited', 'focus', 'charged', 'overdrive'].includes(this.base); }
   apply(force) {
     const name = this.current();
     if (name === this.shown && !force) return;
@@ -171,14 +173,20 @@ export class Robot {
     this.actTimer = setTimeout(() => { this.svg.dataset.act = ''; }, ms);
   }
 
-  // ----- hype meter (chest LEDs) -----
-  setHype(v) {
-    this.hype = Math.max(0, Math.min(100, v));
-    const lit = Math.round(this.hype / 20);
-    this.leds.forEach((l, i) => l.classList.toggle('on', i < lit));
-    this.svg.classList.toggle('hyped', this.hype >= 80);
-  }
+  // ----- hype: how well things are going (drives its moods) -----
+  setHype(v) { this.hype = Math.max(0, Math.min(100, v)); }
   addHype(d) { this.setHype(this.hype + d); }
+
+  // ----- battery (chest LEDs): the combo meter, 0-100 -----
+  setCharge(v, over = false) {
+    const lit = over ? 5 : Math.ceil(Math.max(0, Math.min(100, v)) / 20 - 0.05);
+    const key = lit + (over ? '!' : '');
+    if (key === this.chargeKey) return;
+    this.chargeKey = key;
+    this.leds.forEach((l, i) => l.classList.toggle('on', i < lit));
+    this.svg.classList.toggle('charged', !over && v >= 60);
+    this.svg.classList.toggle('overdrive', over);
+  }
 
   // ----- attention -----
   poke() {

@@ -10,7 +10,7 @@
    is lost if a send fails, and nothing is counted twice. */
 import { store } from './store.js';
 
-export const GAME_VERSION = 'v1.7';
+export const GAME_VERSION = 'v1.8';
 // Where play data goes (the Cloudflare Worker in worker/). Empty: keep it waiting on the device.
 const COLLECTOR = '';
 // Local copies of the game don't send, so testing doesn't pollute the stats; add
@@ -90,7 +90,7 @@ export class Journal {
     return {
       t: 'g', k: rid(), pid: this.P.id, v: GAME_VERSION, d: today(), sid: this.S.k, mode, res, sec: 0, lvl: 1, score: 0, words: 0,
       lens: {}, best: 0, inv: 0, input: {}, gems: {}, used: {}, drops: 0, grounded: 0, scr: 0, bonus: 0, stash: 0, stashDone: 0,
-      lv: [], lvw: [], end: 'open', sparks: 0,
+      lv: [], lvw: [], end: 'open', sparks: 0, chain: 0, od: 0, hints: 0,
     };
   }
 
@@ -148,6 +148,9 @@ export class Journal {
         this.flush();
         return;
       case 'state': if (G) { G.score = d.score; G.sparks = d.sparks; } break;
+      case 'chain': if (G) G.chain = Math.max(G.chain || 0, d.chain || 0); break;
+      case 'overdrive': if (G) G.od = (G.od || 0) + 1; break;
+      case 'hint': if (G) G.hints = (G.hints || 0) + 1; break;
       case 'intro': S.intro = d.how; S.introSec = Math.round(d.sec || 0); break;
       case 'ui': bump(S.ui, d.k); break;
       case 'error': {
