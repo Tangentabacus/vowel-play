@@ -4,7 +4,10 @@ import { store, freshStats } from './store.js';
 import { Sfx } from './audio.js';
 import { QUIPS } from './quips.js';
 import { Robot } from './robot.js';
-import { Journal } from './journal.js';
+import { Journal, COLLECTOR_BASE } from './journal.js';
+import { Leaderboard, untilReset } from './leaderboard.js';
+import { step, hideTip, stepShowing } from './tips.js';
+import { Definer } from './defs.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -44,6 +47,8 @@ const sfx = new Sfx();
 const settings = store.get('settings', { sound: true });
 const journal = new Journal(settings);
 journal.sessionStart({ saved: !!(store.get('save.classic', null) || store.get('save.action', null)) });
+const lb = new Leaderboard(settings, journal.P.id);
+const definer = new Definer();
 let inputMode = 'tap'; // how the current word is being built: tap, drag or type
 sfx.enabled = settings.sound;
 document.body.classList.toggle('muted', !settings.sound);
@@ -104,6 +109,7 @@ function show(id) {
 }
 
 function refreshMenu() {
+  $('.board-btn').hidden = !lb.on;
   for (const mode of ['classic', 'action']) {
     $(`[data-action="continue-${mode}"]`).hidden = !store.get('save.' + mode, null);
   }
@@ -153,6 +159,8 @@ function paintTile(el, t, sel) {
   if (el.classList.contains('no-anim')) cls.push('no-anim');
   const name = cls.join(' ');
   if (el.className !== name) el.className = name;
+  const tip = GEMS[t.kind] ? `${GEMS[t.kind].name} gem: ×${GEMS[t.kind].mult} word score` : t.kind === 'spark' ? 'Spark! Use it in a word before it reaches the bottom' : '';
+  if ((el.dataset.tip || '') !== tip) { if (tip) el.dataset.tip = tip; else delete el.dataset.tip; }
   const ch = el.querySelector('.ch');
   const text = showCh(t.ch);
   if (ch.textContent !== text) { ch.textContent = text; ch.classList.toggle('qu', t.ch === 'qu'); }
@@ -264,7 +272,7 @@ function updateHUD() {
 function updateDanger() {
   const hot = game.sparks().filter((p) => p.t.warned);
   board.classList.toggle('danger', hot.length > 0);
-  if (hot.length > lastHot && !game.over) { say('danger'); sfx.alarm(); }
+  if (hot.length > lastHot && !game.over) { say('danger'); sfx.alarm(); announce('Spark on the bottom row. Use it in your next word.'); }
   lastHot = hot.length;
   baseMood();
 }
@@ -317,18 +325,26 @@ function baseMood() {
   }
   bot.setBase(m);
 }
-function mood(m, ms = 1200) { bot.react(m, ms); }
+// In overdrive Sprocket keeps dancing: other reactions wait, unless a spark is on the bottom row.
+const sparkOnFloor = () => !!game && game.sparks().some((p) => p.t.warned);
+function mood(m, ms = 1200) {
+  if (combo.over > 0 && m !== 'overdrive' && !sparkOnFloor()) return;
+  bot.react(m, ms);
+}
 let bubbleUntil = 0;
 function say(kind, text, ms = 3000) {
   const b = $('#bubble');
   // a quick quip never cuts off a tip or a hint that's still being read
   if (ms <= 3000 && performance.now() < bubbleUntil) return;
   b.textContent = text || pick(QUIPS[kind]);
+  if (ms > 3000) announce(b.textContent);
   b.classList.remove('pop', 'show'); void b.offsetWidth; b.classList.add('pop', 'show');
   clearTimeout(bubbleTimer);
   bubbleUntil = ms > 3000 ? performance.now() + ms - 500 : 0;
   bubbleTimer = setTimeout(() => b.classList.remove('show'), ms);
 }
+// for screen readers: a polite announcement of what just happened
+function announce(text) { const sr = $('#sr'); sr.textContent = ''; setTimeout(() => { sr.textContent = text; }, 30); }
 function hush() { clearTimeout(bubbleTimer); bubbleUntil = 0; $('#bubble').classList.remove('show'); }
 
 // ---------- fx ----------
@@ -396,6 +412,8 @@ async function startGame(mode, resume, why) {
   updateHUD();
   requestAnimationFrame(layout);
   paused = false;
+  renderRank();
+  lb.fetch(mode).then(renderRank);
   if (mode === 'action' && saved) openPause();
   save();
 }
@@ -486,21 +504,120 @@ function introBoard() {
 
 function glow(el, on = true) { if (el) el.classList.toggle('tut-glow', on); }
 
+// ---------- the intro guide: Sprocket flies over to each thing it explains ----------
+// A second Sprocket (the one in the card hides meanwhile) hovers beside each spot, points at it
+// with an arm, and a spotlight dims everything else, so the eye lands in the right place.
+const guide = { bot: null };
+const gEl = () => $('#guide');
+function guideBot() {
+  if (!guide.bot) guide.bot = new Robot($('#guide .guide-bot'), { allowBored: false });
+  return guide.bot;
+}
+const rectOf = (els) => {
+  const rs = els.filter(Boolean).map((e) => (e.getBoundingClientRect ? e.getBoundingClientRect() : e));
+  if (!rs.length) return null;
+  const left = Math.min(...rs.map((r) => r.left)), top = Math.min(...rs.map((r) => r.top));
+  const right = Math.max(...rs.map((r) => r.right)), bottom = Math.max(...rs.map((r) => r.bottom));
+  return { left, top, right, bottom, width: right - left, height: bottom - top };
+};
+const tilesRect = (ids) => rectOf(ids.map((id) => tileEls.get(id)));
+function spot(r, pad = 8) {
+  const el = $('#guide .spot');
+  if (!r) { el.classList.remove('on'); return; }
+  Object.assign(el.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+  el.classList.add('on');
+}
+function guideSay(text) {
+  const b = $('#guide .guide-say');
+  b.textContent = text;
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  announce(text);
+  placeSay();
+}
+function placeSay() {
+  const b = $('#guide .guide-say'), bot = $('#guide .guide-bot');
+  const x = guide.x || 0, y = guide.y || 0, B = bot.offsetWidth;
+  const w = b.offsetWidth, h = b.offsetHeight;
+  const below = y + B + h + 14 < innerHeight;
+  b.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + B / 2 - w / 2)) + 'px';
+  b.style.top = (below ? y + B + 6 : y - h - 6) + 'px';
+  b.classList.toggle('above', !below);
+}
+// Move beside a target (or to a point) and point at it.
+async function guideTo(r, text, ms = 650) {
+  const bot = $('#guide .guide-bot');
+  const B = bot.offsetWidth, m = 10, vw = innerWidth, vh = innerHeight;
+  let x, y;
+  if (r) {
+    const cy = r.top + r.height / 2 - B / 2, cx = r.left + r.width / 2 - B / 2;
+    const fits = (c) => c.x >= 4 && c.x + B <= vw - 4 && c.y >= 4 && c.y + B <= vh - 4;
+    const c = [{ x: r.right + m, y: cy }, { x: r.left - m - B, y: cy }, { x: cx, y: r.bottom + m }, { x: cx, y: r.top - m - B }].find(fits)
+      || { x: Math.max(4, Math.min(vw - B - 4, r.right + m)), y: Math.max(4, Math.min(vh - B - 4, cy)) };
+    ({ x, y } = c);
+  } else { x = vw / 2 - B / 2; y = vh * 0.3; }
+  guide.x = x; guide.y = y;
+  bot.style.transform = `translate(${x}px, ${y}px)`;
+  const svg = bot.querySelector('svg');
+  if (r) {
+    // aim an arm: the shoulders sit at (42,95) and (78,95) in the robot's 136x142 drawing
+    const k = B / 142, ox = (B - 136 * k) / 2;
+    const tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+    const right = tx >= x + B / 2;
+    const sx = x + ox + ((right ? 78 : 42) + 8) * k, sy = y + (95 + 10) * k;
+    const ang = (Math.atan2(ty - sy, tx - sx) * 180) / Math.PI;
+    svg.style.setProperty('--point', `${right ? ang - 45 : ang - 135}deg`);
+    svg.dataset.point = right ? 'r' : 'l';
+    guideBot().glance({ x: tx, y: ty }, 60000);
+  } else { delete svg.dataset.point; guideBot().glance(null, 0); }
+  if (text) guideSay(text); else placeSay();
+  await introWait(ms);
+  placeSay();
+}
+function guideStart() {
+  const home = $('.game-mascot').getBoundingClientRect();
+  const bot = $('#guide .guide-bot');
+  guideBot();
+  gEl().classList.add('on', 'instant');
+  const B = bot.offsetWidth;
+  guide.x = home.left + home.width / 2 - B / 2; guide.y = home.top + home.height / 2 - B / 2;
+  bot.style.transform = `translate(${guide.x}px, ${guide.y}px)`;
+  void bot.offsetWidth;
+  gEl().classList.remove('instant');
+  document.body.classList.add('guided');
+}
+async function guideEnd() {
+  spot(null);
+  $('#guide .guide-say').textContent = '';
+  const home = $('.game-mascot').getBoundingClientRect(), bot = $('#guide .guide-bot');
+  const B = bot.offsetWidth;
+  delete bot.querySelector('svg').dataset.point;
+  bot.style.transform = `translate(${home.left + home.width / 2 - B / 2}px, ${home.top + home.height / 2 - B / 2}px)`;
+  await new Promise((r) => setTimeout(r, 600));
+  gEl().classList.remove('on');
+  document.body.classList.remove('guided');
+}
+
 async function introScript(ids) {
-  say(undefined, "Hi, I'm Sprocket! Here's the quick version.");
-  bot.react('wave', 1600);
-  await introWait(1500);
+  guideStart();
+  const g = guideBot();
+  await guideTo(null, "Hi, I'm Sprocket! Let me show you around.", 700);
+  g.react('wave', 1600);
+  await introWait(1300);
 
   // 1. spelling
-  say(undefined, 'Link touching letters to spell a word…');
+  spot(tilesRect(ids.word));
+  await guideTo(tilesRect(ids.word), 'Link touching letters to spell a word…');
   await introWait(500);
-  await traceWord(ids.word, 260, () => say(undefined, '…then tap the last letter again to send it.'));
-  bot.react('happy', 1200);
-  await introWait(900);
+  await traceWord(ids.word, 280, () => guideSay('…then tap the last letter again to send it.'));
+  g.react('happy', 1200);
+  spot($('.score-wrap').getBoundingClientRect());
+  await guideTo($('.score-wrap').getBoundingClientRect(), 'Words score points. Longer words score way more!');
+  await introWait(1500);
 
   // 2. gems
-  say(undefined, 'Longer words earn gem tiles. Gems multiply your score!');
-  await traceWord(ids.planet, 190);
+  spot(tilesRect(ids.planet));
+  await guideTo(tilesRect(ids.planet), 'Longer words earn gem tiles…');
+  await traceWord(ids.planet, 200);
   // keep the new gem out of the spark's path in column 5
   let gem = [...game.tiles()].find((q) => q.t.kind !== 'normal' && q.t.kind !== 'spark');
   if (gem && gem.c === 5) {
@@ -509,50 +626,74 @@ async function introScript(ids) {
     alt.t.kind = kind; alt.t.hp = GEMS[kind].hp; alt.t.flash = true; gem = alt;
   }
   render();
-  if (gem) { const el = tileEls.get(gem.t.id); glow(el); bot.glance(tileScreenPoint(gem), 2200); sfx.gem(); }
-  bot.react('impressed', 1600);
-  await introWait(1700);
-  if (gem) glow(tileEls.get(gem.t.id), false);
+  if (gem) {
+    const r = tileEls.get(gem.t.id).getBoundingClientRect();
+    spot(r, 10);
+    sfx.gem();
+    g.react('impressed', 1600);
+    await guideTo(r, 'A gem! Use it in a word to multiply the score.');
+    await introWait(1500);
+  }
 
   // 3. sparks
   const sp = game.cols[5][4];
   sp.kind = 'spark'; sp.ch = 'a'; sp.fresh = false; sp.flash = true;
   render();
   sfx.spark();
-  bot.react('alarm', 900);
-  bot.glance(tileScreenPoint(game.find(sp.id)), 4000);
-  say(undefined, 'Uh oh, a spark! Each turn it shorts out the tile below it and sinks.');
+  g.react('alarm', 900);
+  const spRect = () => tileEls.get(sp.id).getBoundingClientRect();
+  spot(spRect(), 10);
+  await guideTo(spRect(), 'Uh oh, a spark! Each turn it burns the tile below it and sinks.');
   for (let i = 0; i < 3; i++) {
     await introWait(950);
     game.surge();
     render();
-    bot.glance(tileScreenPoint(game.find(sp.id)), 1200);
+    await new Promise((r) => setTimeout(r, 280));
+    spot(spRect(), 10);
   }
   sp.warned = true;
   render();
-  say(undefined, "If one reaches the bottom and you don't use it… it zaps me!");
-  await introWait(2000);
+  const floor = rectOf(game.cols.map((col) => tileEls.get(col[ROWS - 1].id)));
+  spot(floor, 6);
+  g.react('panic', 2000);
+  await guideTo(spRect(), "If it reaches the bottom and you don't use it… it zaps me!");
+  await introWait(1700);
 
   // 4. ground it
-  say(undefined, 'Use the spark in a word to ground it.');
-  await traceWord([ids.z, sp.id, ids.p], 240);
-  bot.react('happy', 1400);
-  say(undefined, 'Phew. Grounded!');
+  spot(tilesRect([ids.z, sp.id, ids.p]));
+  await guideTo(tilesRect([ids.z, sp.id, ids.p]), 'Use the spark in a word to ground it.');
+  await traceWord([ids.z, sp.id, ids.p], 260);
+  g.react('happy', 1400);
+  guideSay('Phew. Grounded!');
   await introWait(1000);
 
-  // 5. reshuffle
-  const mascot = $('.game-mascot');
-  glow(mascot);
-  await moveFinger((() => { const r = mascot.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.55 }; })(), 450);
-  bot.react('wave', 1600);
-  say(undefined, 'Stuck? Tap me to reshuffle the letters. Sparks rush in, though!');
-  await introWait(2000);
-  glow(mascot, false);
+  // 5. the battery
+  const bat = $('#battery');
+  spot(bat.getBoundingClientRect(), 10);
+  await guideTo(bat.getBoundingClientRect(), 'Make words quickly to charge my battery. Fill it for OVERDRIVE: big points!');
+  for (const c of [30, 60, 90]) { combo.charge = c; renderCombo(); bumpBattery(); await introWait(450); }
+  g.react('charged', 1200);
+  await introWait(900);
+  combo.charge = 0; renderCombo();
 
-  say(undefined, "That's it! Go long, and keep the sparks off the floor.");
-  bot.react('happy', 1400);
+  // 6. bonus word
+  const bonus = $('.bonus-card').getBoundingClientRect();
+  spot(bonus, 4);
+  await guideTo(bonus, 'Spell the bonus word for big bonus points.');
+  await introWait(1600);
+
+  // 7. reshuffle (back home in the card)
+  const card = $('.mascot-card').getBoundingClientRect();
+  spot(card, 4);
+  await guideTo(card, "Stuck? Tap me to reshuffle. I'll ask first, and sparks rush in!");
+  g.react('wave', 1600);
+  await introWait(1900);
+
+  spot(null);
+  g.react('happy', 1400);
+  await guideTo(null, "That's it! Go long, and keep the sparks off the floor.", 500);
   finger().classList.remove('show');
-  await introWait(1300);
+  await introWait(1400);
 }
 
 // Drop the demo board out of view before the real game falls in.
@@ -598,7 +739,11 @@ async function runIntro() {
   document.body.classList.add('intro');
   updateHUD();
   $('#modeLabel').textContent = 'Intro';
+  $('#bubble').textContent = '';
+  hideTip();
+  renderRank();
   requestAnimationFrame(layout);
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   ['pointerdown', 'keydown'].forEach((t) => window.addEventListener(t, onIntroSkip, { capture: true }));
   try {
     await introWait(600);
@@ -611,6 +756,8 @@ async function runIntro() {
   intro = null; // stays null from here: the outro must not be cancellable
   pill.classList.add('out');
   finger().classList.remove('show');
+  combo.charge = 0; renderCombo();
+  await guideEnd();
   $$('.tut-glow').forEach((el) => el.classList.remove('tut-glow'));
   if (skipped) {
     game.selection = [];
@@ -648,6 +795,7 @@ function submit() {
     bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake');
     mood('confused', 1100);
     journal.track('invalid');
+    announce('Not a word');
     if (Math.random() < 0.6) say('invalid');
     return;
   }
@@ -666,6 +814,7 @@ function submit() {
   store.set('settings', settings);
   clearHint(true);
   for (const el of board.querySelectorAll('.tip-label')) el.remove();
+  hideTip();
   const doubled = comboWord(res);
   journal.track('chain', { chain: combo.chain });
 
@@ -704,8 +853,16 @@ function submit() {
   else { mood('pumped', 700); if (Math.random() < 0.3) say('ok'); }
 
   lastKey = '';
+  announce(`${res.word}, ${res.points + doubled} points. Score ${game.score}.`);
+  // now and then, what the word means (shown after the reaction quip has had its moment)
+  const g0 = game;
+  definer.word(res.word).then((d) => {
+    if (!d || game !== g0 || game.over) return;
+    setTimeout(() => { if (game === g0 && !game.over) say(undefined, `📖 ${d.word.toUpperCase()}: ${d.text}`, 6000); }, 900);
+  });
   render();
   updateHUD();
+  syncScore();
   if (game.pendingEndTurn) {
     busy = true;
     setTimeout(() => {
@@ -774,6 +931,7 @@ function onGameEvent(type, data) {
       levelUpBg(data);
       setTimeout(() => sfx.levelUp(), 200);
       toast(`Level ${data}!`, 'gold');
+      announce(`Level ${data}`);
       say('level');
       mood('dance', 2200);
       break;
@@ -860,6 +1018,8 @@ function endGame() {
   say('over');
   render();
   journal.track('zapped', { mode: game.mode, level: game.level, score: game.score, sparks: game.sparks().length });
+  syncScore(true);
+  announce(`Game over. Final score ${game.score}, level ${game.level}.`);
   const m = stats[game.mode];
   const records = [];
   m.played++;
@@ -877,9 +1037,9 @@ function endGame() {
 // meter. A full battery sets off OVERDRIVE: a burst of points toward the next level, then double
 // points for a few seconds. Only time spent actually playing counts.
 const COMBO = {
-  quick: 7,          // seconds: a word this soon after the last one keeps the chain going
-  hold: 3,           // seconds the charge holds after a word...
-  drain: 8,          // ...then it burns off this much per second
+  quick: 10,         // seconds: a word this soon after the last one keeps the chain going
+  hold: 5,           // seconds the charge holds after a word...
+  drain: 5,          // ...then it burns off this much per second
   gain: { 3: 11, 4: 17, 5: 23, 6: 29, 7: 35 }, gainLong: 42, // charge per word, by length
   chainBonus: 0.2,   // each link in a chain adds 20% more charge (up to 5 links)
   coldStart: 0.75,   // the first word of a chain charges a bit less
@@ -947,6 +1107,7 @@ function overdrive() {
   journal.track('overdrive');
   sfx.overdrive();
   bot.react('overdrive', 1800);
+  baseMood();
   say('overdrive');
   const banner = document.createElement('div');
   banner.className = 'od-banner';
@@ -961,11 +1122,92 @@ function overdrive() {
   setTimeout(() => {
     if (game !== g || g.over) return;
     g.addBonus(pts);
+    syncScore();
+    announce(`Overdrive! ${pts} bonus points, double points for ${COMBO.overdriveSec} seconds.`);
     const lc = $('.level-card'); lc.classList.remove('surged'); void lc.offsetWidth; lc.classList.add('surged');
     updateHUD();
     save();
   }, 380);
   renderCombo();
+}
+
+// ---------- reshuffle: ask first, so a stray tap on Sprocket can't wreck a board ----------
+function confirmScramble() {
+  const n = Math.max(1, Math.min(4, 1 + Math.floor(game.level / 3)));
+  openOverlay(`
+    <h2>Reshuffle the board?</h2>
+    <p>Sprocket will scramble every letter. ${n === 1 ? 'A spark rushes' : `Up to ${n} sparks rush`} in${game.mode === 'classic' ? ', and it uses up your turn' : ''}.</p>
+    <div class="btns"><button class="btn ghost" data-action="close">Keep my board</button><button class="btn primary" data-action="scramble-yes">Reshuffle</button></div>`);
+  mood('dizzy', 900);
+}
+
+// ---------- the daily leaderboard ----------
+function syncScore(now = false) { if (game && !intro) lb.score(game.mode, game.score, game.level, now); }
+lb.onChange = () => renderRank();
+function renderRank() {
+  const chip = $('#rankChip');
+  const b = game && !intro && lb.on ? lb.data[game.mode] : null;
+  chip.hidden = !lb.on || !game || !!intro;
+  if (chip.hidden) return;
+  const you = b && b.you && b.you.rank;
+  chip.innerHTML = you ? `🏆 <b>#${fmt(you)}</b><small> of ${fmt(b.total)} today</small>` : '🏆 <small>Today</small>';
+  chip.setAttribute('aria-label', you ? `Today's leaderboard: you're number ${you} of ${b.total}` : "Today's leaderboard");
+}
+async function openBoard(mode) {
+  mode = mode || (game ? game.mode : 'classic');
+  const tabs = ['classic', 'action'].map((m) => `<button class="btn ${m === mode ? 'primary' : 'ghost'}" data-action="board" data-mode="${m}">${m === 'classic' ? 'Classic' : 'Action'}</button>`).join('');
+  const frame = (inner) => `<h2>🏆 Today's leaderboard</h2><div class="btns tabs">${tabs}</div>${inner}
+    <p class="small">You're playing as <b>${esc(lb.name)}</b> (a made-up name, so nobody sees who you are). Each player's best score today counts. Resets in ${untilReset()} (midnight UTC).</p>
+    <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`;
+  openOverlay(frame('<p class="small">Loading…</p>'));
+  const b = await lb.fetch(mode, true);
+  if ($('#overlay').hidden) return;
+  if (!b) { $('#panelBody').innerHTML = frame("<p>Couldn't reach the leaderboard. Check your connection and try again.</p>"); return; }
+  const row = (r) => `<tr class="${r.you ? 'you' : ''}"><td>#${fmt(r.rank)}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>L${r.level}</td><td>${fmt(r.score)}</td></tr>`;
+  const rows = b.top.map(row);
+  if (b.you.rank && !b.top.some((r) => r.you)) rows.push('<tr class="gap"><td colspan="4">…</td></tr>' + row({ ...b.you, you: true }));
+  $('#panelBody').innerHTML = frame(b.top.length
+    ? `<table class="board-table"><thead><tr><th>Place</th><th>Player</th><th>Level</th><th>Score</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+       <p class="small">${fmt(b.total)} player${b.total === 1 ? '' : 's'} today.${b.you.rank ? '' : ' Make a word to get on the board!'}</p>`
+    : '<p>Nobody has played this mode today yet. Be the first!</p>');
+}
+
+// ---------- next-step tips: nudges for new players, on the same clock as the word hints ----------
+const stepState = { clock: 0, key: '' };
+const ONCE_TIPS = [
+  { id: 'gem', el: () => { const p = [...game.tiles()].find((q) => GEMS[q.t.kind]); return p && tileEls.get(p.t.id); }, text: 'A gem tile! Use it in a word to multiply the score.' },
+  { id: 'battery', el: () => combo.charge > 0 && $('#battery'), text: 'Quick words charge my battery. Fill it for OVERDRIVE!' },
+  { id: 'bonus', el: () => game.words.length >= 2 && $('.bonus-card'), text: 'Spell the bonus word for big points.' },
+  { id: 'level', el: () => game.words.length >= 4 && $('.level-card'), text: 'Fill this bar to level up.' },
+  { id: 'robot', el: () => game.words.length >= 6 && $('.game-mascot'), text: 'Stuck? Tap me to reshuffle the board.' },
+  { id: 'board', el: () => game.words.length >= 8 && !$('#rankChip').hidden && $('#rankChip'), text: "Your place on today's leaderboard. Tap to see the top scores." },
+];
+function tickSteps(dt) {
+  if (stepShowing()) return;
+  const sel = game.selection;
+  const key = sel.join(',');
+  if (key !== stepState.key) { stepState.key = key; stepState.clock = 0; }
+  stepState.clock += dt;
+  const d = hintDelay();
+  if (sel.length) {
+    if (d == null || stepState.clock < d) return;
+    stepState.clock = -1e9; // once per selection
+    if (game.isValid(game.currentWord())) step($('#submitBtn'), "That's a word! Tap Submit, or tap the last letter again.");
+    else if (sel.length >= 3) step($('#wordBar'), 'Not a word yet. Add letters, or tap Clear.');
+    return;
+  }
+  if (stepState.clock < (d ?? 8)) return;
+  const seen = settings.tipsSeen || (settings.tipsSeen = {});
+  for (const t of ONCE_TIPS) {
+    if (seen[t.id]) continue;
+    const el = t.el();
+    if (!el) continue;
+    seen[t.id] = 1;
+    store.set('settings', settings);
+    step(el, t.text);
+    stepState.clock = 0;
+    return;
+  }
 }
 
 // ---------- the first spark: Sprocket points it out ----------
@@ -993,7 +1235,7 @@ function sparkTip(id) {
 // makes, 10s up to their 5th, 30s up to their 10th, and never after that.
 const hintDelay = () => { const n = settings.turns || 0; return n < 2 ? 5 : n < 5 ? 10 : n < 10 ? 30 : null; };
 function tickHint(dt) {
-  if (hint.ids || intro) return;
+  if (hint.ids || intro || stepShowing()) return;
   const limit = hintDelay();
   if (limit == null) return;
   hint.clock += dt;
@@ -1147,7 +1389,9 @@ function loop(ts) {
   bot.tick(ts);
   menuBot.tick(ts);
   journal.tick(dt, canPlay() && !paused);
-  if (canPlay() && !paused) { tickCombo(dt); tickHint(dt); }
+  lb.tick();
+  if (canPlay() && !paused) { tickCombo(dt); tickSteps(dt); tickHint(dt); }
+  if (guide.bot) guide.bot.tick(ts);
   if (!game || game.mode !== 'action' || game.over || paused || !canPlay() || ts < tipFreeze) return;
   const changed = game.tick(dt);
   if (game.over) return;
@@ -1287,6 +1531,7 @@ function openStats() {
     <p class="small">To learn what's working, Vowel Play sends anonymous play data: how far games get and how they end, play time, word lengths (never the words), device type and errors. A random id stands in for you: no names, accounts, cookies or IP addresses. <a href="stats/" target="_blank" rel="noopener">See what it shows</a>.</p>
     <div class="report-row">
       <button class="btn ghost" data-action="telemetry-toggle">Share play data: <b>${journal.on ? 'On' : 'Off'}</b></button>
+      ${COLLECTOR_BASE ? `<button class="btn ghost" data-action="board-toggle" data-tip="Show your best score today on the daily leaderboard, as ${esc(lb.name)}">Daily leaderboard: <b>${settings.board === false ? 'Off' : 'On'}</b></button>` : ''}
     </div>
     <div class="btns"><button class="btn ghost" data-action="reset-stats">Reset stats</button><button class="btn primary" data-action="close">Done</button></div>`);
 }
@@ -1351,7 +1596,15 @@ document.addEventListener('click', (e) => {
     case 'pause': if (game && !game.over) openPause(); break;
     case 'submit': submit(); break;
     case 'clear': clearSelection(); break;
-    case 'scramble': scramble(); break;
+    case 'scramble': if (canPlay()) confirmScramble(); break;
+    case 'scramble-yes': closeOverlay(); scramble(); break;
+    case 'board': openBoard(btn.dataset.mode); break;
+    case 'board-toggle':
+      settings.board = settings.board === false;
+      store.set('settings', settings);
+      renderRank();
+      openStats();
+      break;
     case 'menu': save(); closeOverlay(); show('menu'); break;
     case 'restart': if (confirm('Abandon this game and start over?')) startGame(game.mode, false, 'restart'); break;
     case 'reset-stats':

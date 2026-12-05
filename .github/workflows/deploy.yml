@@ -26,6 +26,15 @@ jobs:
           node-version: 22
       - name: Rebuild curated dictionary (keeps the committed copy if a source is down)
         run: node tools/build-dictionary.mjs
+      # GitHub Pages lets browsers cache each file for 10 minutes. Without this, a phone can load
+      # a new main.js next to an old cached robot.js right after an update, and the game breaks.
+      # Every deploy gives the scripts and styles new addresses, so they always arrive together.
+      - name: Version scripts and styles
+        run: |
+          V="${GITHUB_SHA::8}"
+          sed -i -E "s#(from '\./[a-z-]+\.js)'#\1?v=$V'#g" public/js/*.js
+          sed -i -E "s#src=\"js/main\.js\"#src=\"js/main.js?v=$V\"#; s#href=\"css/style\.css\"#href=\"css/style.css?v=$V\"#" public/index.html
+          grep -c "?v=$V" public/index.html public/js/*.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

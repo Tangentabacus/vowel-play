@@ -18,6 +18,8 @@ const COLLECTOR = '';
 const IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const TEST_TO = IS_LOCAL ? new URLSearchParams(location.search).get('telemetry') : null;
 export const ENDPOINT = TEST_TO || COLLECTOR;
+// The collector's address without /e (the leaderboard lives there too). Empty: no leaderboard.
+export const COLLECTOR_BASE = ENDPOINT.replace(/\/e$/, '');
 const LOCAL = IS_LOCAL && !TEST_TO;
 
 const MAX_OUTBOX = 300;

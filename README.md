@@ -22,7 +22,12 @@ Sparks are always vowels and drop into random columns. The drop rate starts low 
 - Big, high-contrast tiles: every letter is at least 4.5:1 against its tile, and special tiles carry a shape marker (● ▲ ◆ ★ ⚡) so colour is never the only cue
 - Works on iPhone (portrait and landscape; add to Home Screen for full-screen play), Android and desktop
 - A ~20-second scripted intro on first play (tap anywhere to skip; replay it from How to play)
-- **Combo battery**: quick words in a row charge Sprocket's battery; it holds briefly, then burns off. A full battery sets off OVERDRIVE (a burst worth 60% of the level's target, then double points for 9 seconds), with the background crackling as it charges
+- **Combo battery**: quick words in a row (within 10s of each other) charge Sprocket's battery; it holds for 5s after each word, then slowly burns off. A full battery sets off OVERDRIVE (a burst worth 60% of the level's target, then double points for 9 seconds), with the background crackling as it charges
+- Now and then (every 5–10 words, at random) Sprocket says what one of your words means: short, sometimes silly definitions of its own (`public/data/defs.json`), or the first sense from the [Free Dictionary API](https://dictionaryapi.dev/) (Wiktionary, CC BY-SA) for other words. Words it has already defined are skipped
+- **Reshuffle asks first**: tapping Sprocket opens a confirmation, so a stray tap can't scramble the board
+- **Daily leaderboard**: each player's best score today (UTC) per mode, on the collector. The top bar shows your place; tap it for the top 10. Names are made from the player's random id (`public/js/names.js`), never typed, and players can opt out in Stats
+- Tooltips on hover (after a short pause) and keyboard focus, plus next-step nudges for new players on the same clock as the hints; screen-reader announcements for words, levels, sparks and game over
+- The intro is a guided tour: Sprocket flies to each part of the screen, points at it, and a spotlight dims everything else
 - New-player help: Sprocket points out the first spark that lands, and lights up a playable word if a turn drags on (after 5s for a player's first two words, 10s up to their 5th, 30s up to their 10th, then never). Gem tiles shimmer so they get noticed
 - Tap, drag, or type
 

@@ -11,3 +11,15 @@ CREATE TABLE IF NOT EXISTS rec (
 );
 CREATE INDEX IF NOT EXISTS rec_day ON rec (day);
 CREATE INDEX IF NOT EXISTS rec_updated ON rec (updated);
+
+-- The daily leaderboard: each player's best score per mode per UTC day.
+CREATE TABLE IF NOT EXISTS daily (
+  day     TEXT NOT NULL,
+  mode    TEXT NOT NULL,
+  pid     TEXT NOT NULL,
+  score   INTEGER NOT NULL,
+  level   INTEGER NOT NULL,
+  updated INTEGER NOT NULL,
+  PRIMARY KEY (day, mode, pid)
+);
+CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, mode, score);
