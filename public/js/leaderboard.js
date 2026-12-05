@@ -1,23 +1,24 @@
-/* ---------- the daily leaderboard ----------
-   Each player's best checked score today (UTC), per mode, on the collector (worker/). Names come
-   from the player's random id (names.js), so nobody types anything.
+/* ---------- the weekly leaderboard ----------
+   Each player's best score this week (Monday to Monday, UTC), per mode, on the collector (worker/).
+   Names come from the player's random id (names.js), so nobody types anything.
    The game never just claims a score: it sends the whole game (seed, starting stashes, every move)
-   and the collector stores it as pending. Every hour tools/verify-runs.mjs replays pending games
-   with the exact rules and word list of the build they were played on, and only games whose replay
-   gives the same score reach the board. The player sees their own pending score right away.
+   and it shows on the board at once, marked as being checked. Every few minutes
+   tools/verify-runs.mjs replays waiting games with the exact rules and word list of the build they
+   were played on; games whose replay doesn't give the same score come off the board for good.
+   The board refreshes itself while it's on screen, so it follows play live.
    Sends at most every 20s while the score climbs, and right away when a game ends. */
 import { COLLECTOR_BASE } from './journal.js';
 import { playerName } from './names.js';
 
 const SEND_EVERY = 20_000;
-const REFRESH_EVERY = 60_000;
+const REFRESH_EVERY = 30_000;
 
 export class Leaderboard {
   constructor(settings, pid) {
     this.settings = settings;
     this.pid = pid;
-    this.sent = {};      // mode -> best score sent today
-    this.day = '';
+    this.sent = {};      // game -> best score sent this week
+    this.week = '';
     this.lastSend = 0;
     this.lastFetch = {};
     this.data = {};      // mode -> last board from the server
@@ -25,15 +26,15 @@ export class Leaderboard {
   }
   get on() { return !!COLLECTOR_BASE && this.settings.board !== false; }
   get name() { return playerName(this.pid); }
-  today() { return new Date().toISOString().slice(0, 10); }
+  thisWeek() { return weekStart().toISOString().slice(0, 10); }
 
-  // A new day (UTC) starts a fresh board.
-  rollDay() { const d = this.today(); if (d !== this.day) { this.day = d; this.sent = {}; this.data = {}; } }
+  // A new week (Monday, UTC) starts a fresh board.
+  rollWeek() { const w = this.thisWeek(); if (w !== this.week) { this.week = w; this.sent = {}; this.data = {}; } }
 
   // Called whenever the score changes: sends the game if its score went up since the last send.
   score(game, now = false) {
     if (!this.on || !(game.score > 0) || !game.version) return;
-    this.rollDay();
+    this.rollWeek();
     const gid = `${this.pid}-${(game.seed >>> 0).toString(36)}`;
     if (game.score <= (this.sent[gid] || 0)) return;
     if (!now && performance.now() - this.lastSend < SEND_EVERY) { this.pending = game; return; }
@@ -55,7 +56,7 @@ export class Leaderboard {
   // The board for a mode, refreshed at most once a minute unless forced.
   async fetch(mode, force = false) {
     if (!this.on) return null;
-    this.rollDay();
+    this.rollWeek();
     if (!force && this.data[mode] && performance.now() - (this.lastFetch[mode] || 0) < REFRESH_EVERY) return this.data[mode];
     this.lastFetch[mode] = performance.now();
     try {
@@ -73,10 +74,17 @@ export class Leaderboard {
   }
 }
 
-// Time until the board resets (midnight UTC), for the panel.
+// The current week's Monday, 00:00 UTC.
+export function weekStart(now = new Date()) {
+  const back = (now.getUTCDay() + 6) % 7;
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - back));
+}
+// Time until the board resets (next Monday, 00:00 UTC), and that moment in the player's own time.
 export function untilReset() {
-  const now = new Date();
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  const m = Math.max(0, Math.round((next - now) / 60000));
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+  const next = new Date(weekStart().getTime() + 7 * 864e5);
+  const m = Math.max(0, Math.round((next - new Date()) / 60000));
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  const left = d ? `${d}d ${h}h` : h ? `${h}h ${mm}m` : `${mm}m`;
+  const local = next.toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+  return { left, local };
 }

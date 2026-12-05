@@ -422,8 +422,9 @@ async function startGame(mode, resume, why) {
   save();
 }
 
+let resetting = false; // set while wiping progress, so nothing gets saved back on the way out
 function save() {
-  if (intro) return;
+  if (intro || resetting) return;
   if (game && !game.over) store.set('save.' + game.mode, game.toJSON());
   store.set('stats', stats);
   store.set('hoards', hoardProgress);
@@ -1105,41 +1106,54 @@ function confirmScramble() {
   mood('dizzy', 900);
 }
 
-// ---------- the daily leaderboard ----------
+// ---------- the weekly leaderboard ----------
 function syncScore(now = false) { if (game && !intro && game.ranked) lb.score(game, now); }
-lb.onChange = () => renderRank();
+lb.onChange = () => { renderRank(); if (boardOpen) drawBoard(lb.data[boardOpen]); };
+let boardOpen = null; // the mode shown in the open leaderboard panel, if any
+
 function renderRank() {
   const chip = $('#rankChip');
   const b = game && !intro && lb.on ? lb.data[game.mode] : null;
   chip.hidden = !lb.on || !game || !!intro;
   if (chip.hidden) return;
-  const you = b && b.you && (b.you.rank || b.you.pendingRank);
-  const checking = b && b.you && !b.you.rank && b.you.pendingRank;
-  chip.innerHTML = you ? `🏆 <b>#${fmt(you)}</b><small> of ${fmt(Math.max(b.total, you))} today${checking ? ' (checking)' : ''}</small>` : '🏆 <small>Today</small>';
-  chip.setAttribute('aria-label', you ? `Today's leaderboard: you're number ${you} of ${b.total}` : "Today's leaderboard");
+  const you = b && b.you && b.you.rank;
+  chip.innerHTML = you ? `🏆 <b>#${fmt(you)}</b><small> of ${fmt(b.total)} this week${b.you.checking ? ' (checking)' : ''}</small>` : '🏆 <small>This week</small>';
+  chip.setAttribute('aria-label', you ? `This week's leaderboard: you're number ${you} of ${b.total}` : "This week's leaderboard");
+}
+
+function boardFrame(mode, inner) {
+  const tabs = ['classic', 'action'].map((m) => `<button class="btn ${m === mode ? 'primary' : 'ghost'}" data-action="board" data-mode="${m}">${m === 'classic' ? 'Classic' : 'Action'}</button>`).join('');
+  const r = untilReset();
+  return `<h2>🏆 This week's leaderboard</h2><div class="btns tabs">${tabs}</div><div id="boardBody">${inner}</div>
+    <p class="small">You're playing as <b>${esc(lb.name)}</b> (a made-up name, so nobody sees who you are). Your best score this week counts. New week in ${r.left} (${esc(r.local)}).</p>
+    <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`;
+}
+function drawBoard(b) {
+  const body = $('#boardBody');
+  if (!body || !b || b.mode !== boardOpen) return;
+  const row = (r) => `<tr class="${r.you ? 'you' : ''}${r.checking ? ' checking' : ''}"><td>#${fmt(r.rank)}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}${r.checking ? ' <span class="chk" title="Being checked">checking</span>' : ''}</td><td>L${r.level}</td><td>${fmt(r.score)}</td></tr>`;
+  const rows = b.top.map(row);
+  if (b.you.rank && !b.top.some((r) => r.you)) rows.push('<tr class="gap"><td colspan="4">…</td></tr>' + row({ ...b.you, you: true }));
+  body.innerHTML = b.top.length
+    ? `<table class="board-table"><thead><tr><th>Place</th><th>Player</th><th>Level</th><th>Score</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+       <p class="small"><span class="live-dot"></span>Live · ${fmt(b.total)} player${b.total === 1 ? '' : 's'} this week. New scores show up as they're played. Each is then checked by replaying the game move by move, and anything that doesn't add up is removed within minutes.${b.you.rank ? '' : ' Make a word to get on the board!'}</p>`
+    : '<p>No scores in this mode yet this week. Be the first!</p>';
 }
 async function openBoard(mode) {
   mode = mode || (game ? game.mode : 'classic');
   syncScore(true);
-  const tabs = ['classic', 'action'].map((m) => `<button class="btn ${m === mode ? 'primary' : 'ghost'}" data-action="board" data-mode="${m}">${m === 'classic' ? 'Classic' : 'Action'}</button>`).join('');
-  const frame = (inner) => `<h2>🏆 Today's leaderboard</h2><div class="btns tabs">${tabs}</div>${inner}
-    <p class="small">You're playing as <b>${esc(lb.name)}</b> (a made-up name, so nobody sees who you are). Each player's best score today counts. Resets in ${untilReset()} (midnight UTC).</p>
-    <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`;
-  openOverlay(frame('<p class="small">Loading…</p>'));
+  boardOpen = mode;
+  openOverlay(boardFrame(mode, '<p class="small">Loading…</p>'));
   const b = await lb.fetch(mode, true);
-  if ($('#overlay').hidden) return;
-  if (!b) { $('#panelBody').innerHTML = frame("<p>Couldn't reach the leaderboard. Check your connection and try again.</p>"); return; }
-  const row = (r) => `<tr class="${r.you ? 'you' : ''}"><td>#${fmt(r.rank)}</td><td>${esc(r.name)}${r.you ? ' (you)' : ''}</td><td>L${r.level}</td><td>${fmt(r.score)}</td></tr>`;
-  const rows = b.top.map(row);
-  if (b.you.rank && !b.top.some((r) => r.you)) rows.push('<tr class="gap"><td colspan="4">…</td></tr>' + row({ ...b.you, you: true }));
-  if (b.you.pending && (!b.you.score || b.you.pending > b.you.score)) {
-    rows.push(`<tr class="you pending"><td>#${fmt(b.you.pendingRank)}?</td><td>${esc(b.you.name)} (you, checking…)</td><td>L${b.you.pendingLevel}</td><td>${fmt(b.you.pending)}</td></tr>`);
-  }
-  $('#panelBody').innerHTML = frame(b.top.length
-    ? `<table class="board-table"><thead><tr><th>Place</th><th>Player</th><th>Level</th><th>Score</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-       <p class="small">${fmt(b.total)} player${b.total === 1 ? '' : 's'} today. Every score is checked by replaying the game move by move; new scores appear within the hour.${b.you.rank || b.you.pending ? '' : ' Make a word to get on the board!'}</p>`
-    : `<p>No checked scores in this mode yet today.${b.you.pending ? ` Yours (${fmt(b.you.pending)}) is being checked and will appear within the hour.` : ' Be the first!'}</p>`);
+  if ($('#overlay').hidden || boardOpen !== mode) return;
+  if (!b) { $('#boardBody').innerHTML = "<p>Couldn't reach the leaderboard. Check your connection and try again.</p>"; return; }
+  drawBoard(b);
 }
+// live: refresh the open board every 15s, the top-bar rank every 30s while playing
+setInterval(() => {
+  if (boardOpen && !$('#overlay').hidden && $('#boardBody')) lb.fetch(boardOpen, true);
+  else { boardOpen = null; if (game && !intro && lb.on && $('#game').classList.contains('active') && !document.hidden) lb.fetch(game.mode); }
+}, 15_000);
 
 // ---------- next-step tips: nudges for new players, on the same clock as the word hints ----------
 const stepState = { clock: 0, key: '' };
@@ -1149,7 +1163,7 @@ const ONCE_TIPS = [
   { id: 'bonus', el: () => game.words.length >= 2 && $('.bonus-card'), text: 'Spell the bonus word for big points.' },
   { id: 'level', el: () => game.words.length >= 4 && $('.level-card'), text: 'Fill this bar to level up.' },
   { id: 'robot', el: () => game.words.length >= 6 && $('.game-mascot'), text: 'Stuck? Tap me to reshuffle the board.' },
-  { id: 'board', el: () => game.words.length >= 8 && !$('#rankChip').hidden && $('#rankChip'), text: "Your place on today's leaderboard. Tap to see the top scores." },
+  { id: 'board', el: () => game.words.length >= 8 && !$('#rankChip').hidden && $('#rankChip'), text: "Your place on this week's leaderboard. Tap to see the top scores." },
 ];
 function tickSteps(dt) {
   if (stepShowing()) return;
@@ -1507,9 +1521,10 @@ function openStats() {
     <p class="small">To learn what's working, Vowel Play sends anonymous play data: how far games get and how they end, play time, word lengths (never the words), device type and errors. A random id stands in for you: no names, accounts, cookies or IP addresses. <a href="stats/" target="_blank" rel="noopener">See what it shows</a>.</p>
     <div class="report-row">
       <button class="btn ghost" data-action="telemetry-toggle">Share play data: <b>${journal.on ? 'On' : 'Off'}</b></button>
-      ${COLLECTOR_BASE ? `<button class="btn ghost" data-action="board-toggle" data-tip="Show your best score today on the daily leaderboard, as ${esc(lb.name)}">Daily leaderboard: <b>${settings.board === false ? 'Off' : 'On'}</b></button>` : ''}
+      ${COLLECTOR_BASE ? `<button class="btn ghost" data-action="board-toggle" data-tip="Show your best score this week on the weekly leaderboard, as ${esc(lb.name)}">Weekly leaderboard: <b>${settings.board === false ? 'Off' : 'On'}</b></button>` : ''}
     </div>
-    <div class="btns"><button class="btn ghost" data-action="reset-stats">Reset stats</button><button class="btn primary" data-action="close">Done</button></div>`);
+    <div class="btns"><button class="btn ghost" data-action="reset-stats" data-tip="Zero your records. Stashes and saved games are kept.">Reset stats</button><button class="btn ghost danger" data-action="reset-all" data-tip="Start over completely, as if playing for the first time">Reset all progress</button></div>
+    <div class="btns"><button class="btn primary" data-action="close">Done</button></div>`);
 }
 
 function openStashes(focus) {
@@ -1583,6 +1598,29 @@ document.addEventListener('click', (e) => {
       break;
     case 'menu': save(); closeOverlay(); show('menu'); break;
     case 'restart': if (confirm('Abandon this game and start over?')) startGame(game.mode, false, 'restart'); break;
+    case 'reset-all':
+      openOverlay(`
+        <h2>Reset all progress?</h2>
+        <p>This starts Vowel Play over on this device, as if you'd never played:</p>
+        <ul>
+          <li>all your stats and records</li>
+          <li>every stash you've collected</li>
+          <li>your saved Classic and Action games</li>
+          <li>the intro and Sprocket's tips (they'll show again)</li>
+        </ul>
+        <p class="small">Your sound and privacy settings stay. Scores already on this week's leaderboard stay until the week ends. This can't be undone.</p>
+        <div class="btns"><button class="btn ghost" data-action="stats">Keep my progress</button><button class="btn primary danger" data-action="reset-all-yes">Reset everything</button></div>`);
+      break;
+    case 'reset-all-yes': {
+      resetting = true;
+      for (const k of ['stats', 'hoards', 'save.classic', 'save.action', 'games', 'defsSeen']) store.del(k);
+      const keep = { sound: settings.sound, reports: settings.reports, board: settings.board };
+      store.set('settings', Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined)));
+      journal.track('ui', { k: 'reset-all' });
+      journal.stop();
+      location.reload();
+      break;
+    }
     case 'reset-stats':
       if (confirm('Reset all stats? Stash progress is kept.')) { Object.assign(stats, freshStats()); save(); openStats(); }
       break;

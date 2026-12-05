@@ -94,7 +94,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 body.muted .snd-on, body:not(.muted) .snd-off { display: none; }
 
 /* ---------- menu ---------- */
-#menu { align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+#menu { flex-direction: column; align-items: center; justify-content: flex-start; padding: 20px; overflow-y: auto; } /* the card centers itself with margin: auto, which never pushes content off the top */
 .menu-card { margin: auto; width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .logo { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .logo-row { display: flex; gap: 4px; }
@@ -491,8 +491,8 @@ body.muted .snd-on, body:not(.muted) .snd-off { display: none; }
 .spark { position: absolute; width: 8px; height: 8px; border-radius: 50%; animation: spark .7s forwards ease-out; }
 @keyframes spark { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
 
-.credits { position: fixed; bottom: 6px; left: 0; right: 0; text-align: center; font-size: 11px; color: var(--muted); opacity: .55; pointer-events: none; }
-#game.active ~ .credits { display: none; }
+/* credits sit at the end of the menu, after the buttons, so they never cover anything */
+.credits { flex-shrink: 0; margin-top: 14px; max-width: 640px; text-align: center; font-size: 11px; line-height: 1.5; color: var(--muted); opacity: .6; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 820px) {
@@ -564,7 +564,6 @@ body.muted .snd-on, body:not(.muted) .snd-off { display: none; }
   .menu-mascot { grid-area: bot; width: 80px; height: 74px; justify-self: center; }
   .menu-buttons { grid-area: buttons; } .dict-status { grid-area: status; text-align: center; }
   .lt { --w: 44px; font-size: 22px; }
-  .credits { display: none; }
 }
 
 /* ---------- shape markers: special tiles are identifiable without colour ---------- */
@@ -884,3 +883,10 @@ body.guided .bubble { display: none; }
 .glint.g1 { left: -6px; top: 0; } .glint.g2 { right: -8px; top: 30%; animation-delay: 1.2s; width: 7px; height: 7px; } .glint.g3 { left: 45%; bottom: -4px; animation-delay: 2.4s; width: 6px; height: 6px; }
 @keyframes glint { 0%, 70%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 82% { opacity: 1; transform: scale(1) rotate(45deg); } }
 @media (prefers-reduced-motion: reduce) { .bonus-word, .glint, .tip.step, #guide .spot.on { animation: none; } }
+
+.board-table .chk { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px dashed hsl(var(--hue) 30% 40%); vertical-align: 1px; }
+.board-table tr.checking td { opacity: .85; }
+.live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff5a5a; box-shadow: 0 0 6px #ff5a5a; animation: rbGlow .9s infinite alternate; vertical-align: 0; }
+
+.btn.danger { border-color: #ff6a6a66; color: #ffd0d0; }
+.btn.primary.danger { background: linear-gradient(#e2484f, #b5232b); color: #fff; border-color: transparent; }

@@ -12,24 +12,24 @@ CREATE TABLE IF NOT EXISTS rec (
 CREATE INDEX IF NOT EXISTS rec_day ON rec (day);
 CREATE INDEX IF NOT EXISTS rec_updated ON rec (updated);
 
--- The daily leaderboard: each player's best score per mode per UTC day.
-CREATE TABLE IF NOT EXISTS daily (
-  day     TEXT NOT NULL,
+-- The weekly leaderboard: each player's best checked score per mode per week (named by its Monday, UTC).
+CREATE TABLE IF NOT EXISTS weekly (
+  week    TEXT NOT NULL,
   mode    TEXT NOT NULL,
   pid     TEXT NOT NULL,
   score   INTEGER NOT NULL,
   level   INTEGER NOT NULL,
   updated INTEGER NOT NULL,
-  PRIMARY KEY (day, mode, pid)
+  PRIMARY KEY (week, mode, pid)
 );
-CREATE INDEX IF NOT EXISTS daily_rank ON daily (day, mode, score);
+CREATE INDEX IF NOT EXISTS weekly_rank ON weekly (week, mode, score);
 
--- Games sent for the leaderboard, waiting for (or past) the hourly replay check.
--- status: pending, ok (its score went on the board), bad (the replay didn't match)
+-- Games sent for the leaderboard. They show on the board as "checking" until the replay check
+-- settles them. status: pending, ok (its score is now a checked score), bad (the replay didn't match)
 CREATE TABLE IF NOT EXISTS runs (
   gid     TEXT PRIMARY KEY,
   pid     TEXT NOT NULL,
-  day     TEXT NOT NULL,
+  week    TEXT NOT NULL,
   mode    TEXT NOT NULL,
   score   INTEGER NOT NULL,
   level   INTEGER NOT NULL,
@@ -40,4 +40,4 @@ CREATE TABLE IF NOT EXISTS runs (
   updated INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS runs_status ON runs (status, updated);
-CREATE INDEX IF NOT EXISTS runs_pid ON runs (pid, day, mode);
+CREATE INDEX IF NOT EXISTS runs_board ON runs (week, mode, status, pid);

@@ -7,12 +7,12 @@
                     Every record that last changed on that UTC day, one JSON object per line.
                     Needs "Authorization: Bearer <EXPORT_TOKEN>": the nightly GitHub Action uses it.
    POST /score      { pid, gid, mode, v, seed, hoards, log, score, level } from the game: a whole
-                    game, stored as pending. Nothing reaches the board until it's replayed.
-   GET  /pending    (token) Games waiting for the hourly replay check (tools/verify-runs.mjs).
+                    game. It shows on the board at once, marked as being checked, until replayed.
+   GET  /pending    (token) Games waiting for the replay check (tools/verify-runs.mjs). ?count=1 counts.
    POST /verdict    (token) The check's results; passed games go on the board.
    GET  /board?mode=classic|action&pid=...
-                    Today's checked top 10 for that mode (names are made from ids, see
-                    public/js/names.js), plus where this player stands and their score being checked.
+                    This week's top 10 for that mode (Monday to Monday, UTC; names are made from
+                    ids, see public/js/names.js), plus where this player stands.
    GET  /           A health check.
 
    Stored per record: what the game sent (after cleaning), the country the request came from
@@ -82,10 +82,16 @@ const BUILD = /^([0-9a-f]{8}|dev)$/;
 const MODES = ['classic', 'action'];
 const MAX_SCORE = 50_000_000;
 const MAX_RUN = 256 * 1024;
-const today = () => new Date().toISOString().slice(0, 10);
+// The leaderboard runs by the week: Monday 00:00 UTC to the next Monday. A week is named by the
+// date of its Monday.
+function weekOf(ms = Date.now()) {
+  const d = new Date(ms);
+  const back = (d.getUTCDay() + 6) % 7; // days since Monday
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back)).toISOString().slice(0, 10);
+}
 
-// A game for the leaderboard: stored as pending until the hourly replay check passes it.
-// The score here is only a claim; the board shows nothing until the replay agrees.
+// A game for the leaderboard. It shows on the board right away, marked as being checked, until
+// the replay check (every few minutes) passes it or throws it out.
 async function postScore(req, env, origin) {
   const headers = cors(origin);
   if (!origin) return new Response('origin not allowed', { status: 403 });
@@ -99,50 +105,58 @@ async function postScore(req, env, origin) {
     && b.hoards && typeof b.hoards === 'object' && score > 0 && score <= MAX_SCORE && level >= 1 && level <= 500;
   if (!ok) return new Response('bad run', { status: 400, headers });
   const run = JSON.stringify({ seed: b.seed, mode: b.mode, v: b.v, hoards: b.hoards, log: b.log, score, level });
-  await env.DB.prepare(`INSERT INTO runs (gid, pid, day, mode, score, level, v, body, status, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', ?9)
-    ON CONFLICT (gid) DO UPDATE SET day = excluded.day, score = excluded.score, level = excluded.level, v = excluded.v, body = excluded.body,
+  await env.DB.prepare(`INSERT INTO runs (gid, pid, week, mode, score, level, v, body, status, updated) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', ?9)
+    ON CONFLICT (gid) DO UPDATE SET week = excluded.week, score = excluded.score, level = excluded.level, v = excluded.v, body = excluded.body,
       status = 'pending', reason = NULL, updated = excluded.updated
     WHERE excluded.score > runs.score AND runs.pid = excluded.pid AND runs.status != 'bad'`)
-    .bind(b.gid, b.pid, today(), b.mode, score, level, b.v, run, Date.now()).run();
+    .bind(b.gid, b.pid, weekOf(), b.mode, score, level, b.v, run, Date.now()).run();
   return board(env, b.mode, b.pid, headers);
 }
 
-// Today's checked top 10, plus where this player stands (and their best score still being checked).
+// Each player's best this week: checked scores, plus scores still being checked (marked).
+const BEST = `WITH entries AS (
+    SELECT pid, score, level, updated, 0 AS pending FROM weekly WHERE week = ?1 AND mode = ?2
+    UNION ALL
+    SELECT pid, score, level, updated, 1 AS pending FROM runs WHERE week = ?1 AND mode = ?2 AND status = 'pending'
+  ), ranked AS (
+    SELECT pid, score, level, updated, pending, ROW_NUMBER() OVER (PARTITION BY pid ORDER BY score DESC, pending ASC) AS n FROM entries
+  ), best AS (SELECT pid, score, level, updated, pending FROM ranked WHERE n = 1)`;
+
+// This week's top 10, and where this player stands.
 async function board(env, mode, pid, headers) {
-  const day = today();
-  const [top, me, total, pend] = await env.DB.batch([
-    env.DB.prepare('SELECT pid, score, level FROM daily WHERE day = ?1 AND mode = ?2 ORDER BY score DESC, updated ASC LIMIT 10').bind(day, mode),
-    env.DB.prepare(`SELECT score, level, (SELECT COUNT(*) FROM daily d2 WHERE d2.day = ?1 AND d2.mode = ?2 AND
-      (d2.score > d.score OR (d2.score = d.score AND d2.updated < d.updated))) + 1 AS rank
-      FROM daily d WHERE day = ?1 AND mode = ?2 AND pid = ?3`).bind(day, mode, pid),
-    env.DB.prepare('SELECT COUNT(*) AS n FROM daily WHERE day = ?1 AND mode = ?2').bind(day, mode),
-    env.DB.prepare(`SELECT score, level, (SELECT COUNT(*) FROM daily d WHERE d.day = ?1 AND d.mode = ?2 AND d.score > r.score AND d.pid != ?3) + 1 AS rank
-      FROM runs r WHERE pid = ?3 AND day = ?1 AND mode = ?2 AND status = 'pending' ORDER BY score DESC LIMIT 1`).bind(day, mode, pid),
+  const week = weekOf();
+  const [top, me, total] = await env.DB.batch([
+    env.DB.prepare(`${BEST} SELECT pid, score, level, pending FROM best ORDER BY score DESC, updated ASC LIMIT 10`).bind(week, mode),
+    env.DB.prepare(`${BEST} SELECT b.score, b.level, b.pending,
+      (SELECT COUNT(*) FROM best o WHERE o.score > b.score OR (o.score = b.score AND o.updated < b.updated)) + 1 AS rank
+      FROM best b WHERE b.pid = ?3`).bind(week, mode, pid),
+    env.DB.prepare(`${BEST} SELECT COUNT(*) AS n FROM best`).bind(week, mode),
   ]);
-  const you = me.results[0] || null, p = pend.results[0] || null;
+  const you = me.results[0] || null;
   const body = {
-    day, mode, total: total.results[0]?.n || 0,
-    you: {
-      name: playerName(pid),
-      ...(you ? { rank: you.rank, score: you.score, level: you.level } : {}),
-      ...(p && (!you || p.score > you.score) ? { pending: p.score, pendingLevel: p.level, pendingRank: p.rank } : {}),
-    },
-    top: top.results.map((r, i) => ({ rank: i + 1, name: playerName(r.pid), score: r.score, level: r.level, you: r.pid === pid })),
+    week, mode, total: total.results[0]?.n || 0,
+    you: { name: playerName(pid), ...(you ? { rank: you.rank, score: you.score, level: you.level, checking: !!you.pending } : {}) },
+    top: top.results.map((r, i) => ({ rank: i + 1, name: playerName(r.pid), score: r.score, level: r.level, checking: !!r.pending, you: r.pid === pid })),
   };
   return new Response(JSON.stringify(body), { headers: { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 
 const authed = (req, env) => sameSecret((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.EXPORT_TOKEN);
 
-// For the checker: games waiting to be replayed (oldest first).
-async function pending(req, env) {
+// For the checker: games waiting to be replayed (oldest first). ?count=1 just counts them, so the
+// checker can skip its heavy setup when there's nothing to do.
+async function pending(req, env, url) {
   if (!authed(req, env)) return new Response('unauthorized', { status: 401 });
-  const { results } = await env.DB.prepare(`SELECT gid, pid, day, mode, score, level, v, body FROM runs WHERE status = 'pending' ORDER BY updated LIMIT 300`).all();
+  if (url.searchParams.get('count')) {
+    const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM runs WHERE status = 'pending'`).first();
+    return new Response(String(r?.n || 0), { headers: { 'content-type': 'text/plain' } });
+  }
+  const { results } = await env.DB.prepare(`SELECT gid, pid, week, mode, score, level, v, body FROM runs WHERE status = 'pending' ORDER BY updated LIMIT 300`).all();
   return new Response(JSON.stringify(results.map((r) => ({ ...r, body: undefined, run: JSON.parse(r.body) }))), { headers: { 'content-type': 'application/json' } });
 }
 
-// From the checker: [{ gid, score, ok, reason }]. A passed game goes on the board (if it's that
-// player's best today in that mode); a failed one never does.
+// From the checker: [{ gid, score, ok, reason }]. A passed game becomes a checked score (if it's
+// that player's best this week in that mode); a failed one comes off the board for good.
 async function verdict(req, env) {
   if (!authed(req, env)) return new Response('unauthorized', { status: 401 });
   const list = await req.json();
@@ -150,14 +164,14 @@ async function verdict(req, env) {
   for (const v of Array.isArray(list) ? list.slice(0, 500) : []) {
     if (!GID.test(v?.gid || '')) continue;
     const score = Math.round(+v.score);
-    // only settle the version that was checked; a newer, longer copy stays pending
+    // only settle the copy that was checked; a newer, longer copy stays pending
     stmts.push(env.DB.prepare(`UPDATE runs SET status = ?2, reason = ?3 WHERE gid = ?1 AND score = ?4 AND status = 'pending'`)
       .bind(v.gid, v.ok ? 'ok' : 'bad', String(v.reason || '').slice(0, 120), score));
     if (v.ok) {
-      stmts.push(env.DB.prepare(`INSERT INTO daily (day, mode, pid, score, level, updated)
-        SELECT day, mode, pid, score, level, ?2 FROM runs WHERE gid = ?1 AND score = ?3 AND status = 'ok'
-        ON CONFLICT (day, mode, pid) DO UPDATE SET score = excluded.score, level = excluded.level, updated = excluded.updated
-        WHERE excluded.score > daily.score`).bind(v.gid, now, score));
+      stmts.push(env.DB.prepare(`INSERT INTO weekly (week, mode, pid, score, level, updated)
+        SELECT week, mode, pid, score, level, ?2 FROM runs WHERE gid = ?1 AND score = ?3 AND status = 'ok'
+        ON CONFLICT (week, mode, pid) DO UPDATE SET score = excluded.score, level = excluded.level, updated = excluded.updated
+        WHERE excluded.score > weekly.score`).bind(v.gid, now, score));
     }
   }
   if (stmts.length) await env.DB.batch(stmts);
@@ -181,7 +195,7 @@ export default {
       if (req.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
       if (req.method === 'POST' && url.pathname === '/e') return await collect(req, env, origin);
       if (req.method === 'POST' && url.pathname === '/score') return await postScore(req, env, origin);
-      if (req.method === 'GET' && url.pathname === '/pending') return await pending(req, env);
+      if (req.method === 'GET' && url.pathname === '/pending') return await pending(req, env, url);
       if (req.method === 'POST' && url.pathname === '/verdict') return await verdict(req, env);
       if (req.method === 'GET' && url.pathname === '/board') {
         const mode = url.searchParams.get('mode'), pid = url.searchParams.get('pid') || '';
@@ -198,7 +212,8 @@ export default {
   },
   async scheduled(event, env) {
     await env.DB.prepare('DELETE FROM rec WHERE updated < ?1').bind(Date.now() - KEEP_DAYS * 864e5).run();
-    await env.DB.prepare('DELETE FROM daily WHERE updated < ?1').bind(Date.now() - 14 * 864e5).run();
-    await env.DB.prepare('DELETE FROM runs WHERE updated < ?1').bind(Date.now() - 14 * 864e5).run();
+    // past weeks: keep 8 weeks of boards, 3 weeks of raw games
+    await env.DB.prepare('DELETE FROM weekly WHERE updated < ?1').bind(Date.now() - 56 * 864e5).run();
+    await env.DB.prepare('DELETE FROM runs WHERE updated < ?1').bind(Date.now() - 21 * 864e5).run();
   },
 };

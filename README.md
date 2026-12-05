@@ -25,7 +25,8 @@ Sparks are always vowels and drop into random columns. The drop rate starts low 
 - **Combo battery**: quick words in a row (within 10s of each other) charge Sprocket's battery; it holds for 5s after each word, then slowly burns off. A full battery sets off OVERDRIVE (a burst worth 60% of the level's target, then double points for 9 seconds), with the background crackling as it charges
 - Now and then (every 5–10 words, at random) Sprocket says what one of your words means: short, sometimes silly definitions of its own (`public/data/defs.json`), or the first sense from the [Free Dictionary API](https://dictionaryapi.dev/) (Wiktionary, CC BY-SA) for other words. Words it has already defined are skipped
 - **Reshuffle asks first**: tapping Sprocket opens a confirmation, so a stray tap can't scramble the board
-- **Daily leaderboard**: each player's best score today (UTC) per mode, on the collector. The top bar shows your place; tap it for the top 10. Names are made from the player's random id (`public/js/names.js`), never typed, and players can opt out in Stats
+- **Weekly leaderboard**: each player's best score this week (Monday to Monday, UTC) per mode. It follows play live: new scores show at once, marked "checking", and the board refreshes itself while it's open. The top bar shows your place; tap it for the top 10. Names are made from the player's random id (`public/js/names.js`), never typed, and players can opt out in Stats
+- **Reset all progress** (Stats): wipes stats, stashes and saved games and replays the intro and tips, after a confirmation. Sound and privacy settings are kept
 - Tooltips on hover (after a short pause) and keyboard focus, plus next-step nudges for new players on the same clock as the hints; screen-reader announcements for words, levels, sparks and game over
 - The intro is a guided tour: Sprocket flies to each part of the screen, points at it, and a spotlight dims everything else
 - New-player help: Sprocket points out the first spark that lands, and lights up a playable word if a turn drags on (after 5s for a player's first two words, 10s up to their 5th, 30s up to their 10th, then never). Gem tiles shimmer so they get noticed
@@ -39,15 +40,15 @@ How it flows:
 2. **The collector** (`worker/`, a Cloudflare Worker with a D1 database, both free tier) checks every record against `analytics/schema.js`, drops anything else, adds the country, and stores it. It accepts posts only from the game's own site.
 3. **The Play data workflow** (`.github/workflows/analytics.yml`) runs every 6 hours. It copies new data into `analytics/log/YYYY/MM-DD.jsonl` with `tools/pull-analytics.mjs`, so git keeps the permanent history. It then rebuilds [`/stats/`](https://tangentabacus.github.io/vowel-play/stats/) with `tools/build-stats.mjs`. The page shows players per day, the path from first visit to hooked, return rates, levels and pace, how games end, the intro, devices, errors (by code location only) and a by-version table for checking whether a change helped.
 
-## The daily leaderboard, and why scores can't be faked
+## The weekly leaderboard, and why scores can't be faked
 Every game is replayable: all randomness comes from a seeded generator, the combo battery runs on the game's own clock, Action mode advances in fixed 0.1s steps, and every move is logged (`public/js/game.js`). Only basic arithmetic feeds decisions (`dexp` instead of `Math.exp`), so a replay comes out identical in every browser engine.
 
-The game never just claims a score. It sends the whole game to the collector: the seed, the starting stash progress, every move with its time, and the build it was played on (each deploy stamps the commit id into the script addresses). The game sits there as *pending*. Every hour the **Leaderboard check** workflow runs `tools/verify-runs.mjs`, which:
+The game never just claims a score. It sends the whole game to the collector: the seed, the starting stash progress, every move with its time, and the build it was played on (each deploy stamps the commit id into the script addresses). It shows on the board right away, marked *checking*. Every 5 minutes the **Leaderboard check** workflow runs `tools/verify-runs.mjs`, which:
 - loads the rules, word list and stashes of that exact commit from git;
 - replays the game move by move;
 - passes it only if the replay gives the same score and level, every word is real and on the board, and the timing is humanly possible.
 
-Only passed games reach the board, so a made-up or edited score never shows. Players see their own pending score right away, marked as being checked.
+Passed games lose the *checking* mark. Failed ones come off the board for good, usually within minutes; GitHub can run 5-minute schedules late when it's busy. A quick first job asks the collector whether anything is waiting, so idle runs take only seconds.
 
 What it can't stop: someone using a word-finder program and entering the words by hand at human speed.
 
@@ -61,7 +62,7 @@ Everything runs on free tiers with no card on file, so nothing can ever be bille
 
 Durability:
 - **Play data:** copied into git every 6 hours.
-- **Leaderboard rows:** pruned after 14 days.
+- **Leaderboard rows:** boards kept 8 weeks, raw games 3 weeks.
 - **Collector rows:** pruned after 120 days.
 - **Schedules:** GitHub switches off scheduled workflows after 60 days without repo activity, so the Leaderboard check makes a tiny commit (`.github/keepalive`) whenever the repo has been quiet for 6 weeks.
 

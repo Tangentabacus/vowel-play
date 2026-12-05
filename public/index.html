@@ -32,7 +32,7 @@
       </div>
       <p class="tagline">A word game with a little shock value.</p>
       <button class="menu-mascot mascot" aria-label="Say hi to Sprocket"></button>
-      <button class="btn ghost board-btn" data-action="board" data-tip="See today's top scores" hidden>🏆 Today's leaderboard</button>
+      <button class="btn ghost board-btn" data-action="board" data-tip="See this week's top scores" hidden>🏆 This week's leaderboard</button>
       <div class="menu-buttons">
         <button class="btn primary" data-action="continue-classic" hidden>Continue Classic</button>
         <button class="btn primary" data-action="new-classic" data-tip="Take your time: sparks move once per word">Classic <small>untimed, turn by turn</small></button>
@@ -46,6 +46,9 @@
       </div>
       <p class="dict-status" id="dictStatus">Loading dictionary…</p>
     </div>
+    <footer class="credits">
+    Words: ENABLE (public domain) · Wordnik wordlist (MIT) · curated &amp; filtered. Some definitions: <a href="https://dictionaryapi.dev/">Free Dictionary API</a> (Wiktionary, CC BY-SA). <span id="dictMeta"></span> · <a href="stats/">Player stats</a>
+    </footer>
   </main>
 
   <!-- ================= GAME ================= -->
@@ -55,7 +58,7 @@
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
       <div class="mode-label" id="modeLabel">Classic</div>
-      <button class="rank-chip" id="rankChip" data-action="board" data-tip="Your place on today's leaderboard" aria-label="Today's leaderboard" hidden></button>
+      <button class="rank-chip" id="rankChip" data-action="board" data-tip="Your place on this week's leaderboard" aria-label="This week's leaderboard" hidden></button>
       <div class="score-wrap" data-tip="Your score this game"><span class="score-label">Score</span><span id="score" aria-live="off">0</span></div>
       <button class="icon-btn" data-action="sound" data-tip="Sound on or off" aria-label="Toggle sound">
         <svg viewBox="0 0 24 24" class="snd-on"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
@@ -126,9 +129,6 @@
   <div id="guide" aria-hidden="true"><div class="spot"></div><div class="guide-bot mascot"></div><div class="guide-say"></div></div>
   <div id="fx" aria-hidden="true"></div>
 
-  <footer class="credits">
-    Words: ENABLE (public domain) · Wordnik wordlist (MIT) · curated &amp; filtered. Some definitions: <a href="https://dictionaryapi.dev/">Free Dictionary API</a> (Wiktionary, CC BY-SA). <span id="dictMeta"></span> · <a href="stats/">Player stats</a>
-  </footer>
 
   <script type="module" src="js/main.js"></script>
 </body>

@@ -1,6 +1,8 @@
-# The leaderboard's referee: every hour, replays the games waiting on the collector with the exact
-# rules and words of the build they were played on (read from git), and tells the collector which
-# ones check out. Needs repository secrets STATS_URL and STATS_TOKEN (see README).
+# The leaderboard's referee: every 5 minutes, replays the games waiting on the collector with the
+# exact rules and words of the build they were played on (read from git), and tells the collector
+# which ones check out. Scores show on the board as "checking" until then. A quick first job asks
+# whether anything is waiting, so idle runs take seconds. GitHub may run 5-minute schedules late
+# when it's busy; the board still works meanwhile. Needs secrets STATS_URL and STATS_TOKEN.
 #
 # Also keeps this repo's schedules alive: GitHub switches off scheduled workflows after 60 days
 # without repository activity, so a quiet repo gets a tiny commit every ~6 weeks.
@@ -8,7 +10,7 @@ name: Leaderboard check
 
 on:
   schedule:
-    - cron: "17 * * * *" # every hour
+    - cron: "*/5 * * * *" # every 5 minutes (GitHub's shortest schedule)
   workflow_dispatch:
 
 permissions:
@@ -19,7 +21,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  waiting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      count: ${{ steps.count.outputs.count }}
+      stale: ${{ steps.count.outputs.stale }}
+    steps:
+      - id: count
+        env:
+          STATS_URL: ${{ secrets.STATS_URL }}
+          STATS_TOKEN: ${{ secrets.STATS_TOKEN }}
+        run: |
+          n=0
+          if [ -n "$STATS_URL" ]; then n=$(curl -sf -m 20 -H "authorization: Bearer $STATS_TOKEN" "$STATS_URL/pending?count=1" || echo 0); fi
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          echo "$n game(s) waiting"
+          # once a day, run the full job anyway so the keep-alive check happens
+          if [ "$(date -u +%H%M)" -lt 0005 ]; then echo "stale=1" >> "$GITHUB_OUTPUT"; fi
+
   verify:
+    needs: waiting
+    if: needs.waiting.outputs.count != '0' || needs.waiting.outputs.stale == '1' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
