@@ -3,11 +3,11 @@
  "players": 7,
  "newThisWeek": 7,
  "active": {
-  "day": 0,
+  "day": 1,
   "week": 7,
   "month": 7
  },
- "sessions": 50,
+ "sessions": 51,
  "hours": 3.4,
  "medSessionMin": 0.5,
  "medPlayMinPerPlayer": 44,
@@ -174,7 +174,7 @@
   },
   {
    "day": "2026-12-06",
-   "active": 0,
+   "active": 1,
    "fresh": 0
   }
  ],
@@ -294,39 +294,39 @@
   }
  ],
  "words": {
-  "total": 617,
+  "total": 620,
   "avgLen": 3.65,
-  "invalidPer100": 8.8,
+  "invalidPer100": 8.7,
   "wpm": 4.5,
   "lens": {
    "3": 298,
-   "4": 257,
-   "5": 50,
-   "6": 8,
+   "4": 258,
+   "5": 51,
+   "6": 9,
    "7": 3,
    "8": 1
   },
   "inputs": {
    "tap": 340,
-   "drag": 252,
+   "drag": 255,
    "type": 25
   }
  },
  "sparks": {
   "drops": 217,
-  "grounded": 213,
-  "groundedShare": 98.2,
+  "grounded": 215,
+  "groundedShare": 99.1,
   "perGame": 20,
   "groundedPerGame": 21
  },
  "gems": {
   "made": {
-   "amber": 8,
+   "amber": 9,
    "cobalt": 3,
    "prism": 1
   },
   "used": {
-   "mint": 45,
+   "mint": 46,
    "amber": 7,
    "cobalt": 3,
    "prism": 1
@@ -354,20 +354,20 @@
   "skippedBack": null
  },
  "ui": {
-  "stats": 10,
-  "stashes": 6,
+  "stats": 9.8,
+  "stashes": 5.9,
   "stash": 2,
-  "howto": 4,
-  "pause": 14,
+  "howto": 3.9,
+  "pause": 13.7,
   "sound": 0,
   "replay-intro": 0,
   "restart": 0,
-  "menu": 12,
+  "menu": 11.8,
   "reset-stats": 2,
   "reset-all": 2,
   "telemetry-toggle": 0,
-  "shop": 6,
-  "log": 8,
+  "shop": 5.9,
+  "log": 7.8,
   "sniff": 0,
   "buy": 0,
   "reward": 0
@@ -404,7 +404,7 @@
   "reducedMotion": 0
  },
  "health": {
-  "sessionsWithErrors": 6,
+  "sessionsWithErrors": 5.9,
   "top": [
    {
     "at": "main.js:926",
