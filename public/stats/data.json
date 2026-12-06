@@ -1,21 +1,21 @@
 {
- "through": "2026-12-05",
+ "through": "2026-12-06",
  "players": 7,
  "newThisWeek": 7,
  "active": {
-  "day": 3,
+  "day": 0,
   "week": 7,
   "month": 7
  },
- "sessions": 46,
- "hours": 3.2,
+ "sessions": 50,
+ "hours": 3.4,
  "medSessionMin": 0.5,
- "medPlayMinPerPlayer": 34.8,
- "medSessionsPerPlayer": 3,
+ "medPlayMinPerPlayer": 44,
+ "medSessionsPerPlayer": 4,
  "returned": {
   "day": {
-   "pool": 6,
-   "n": 2
+   "pool": 7,
+   "n": 3
   },
   "week": {
    "pool": 0,
@@ -27,11 +27,6 @@
   }
  },
  "daily": [
-  {
-   "day": "2026-11-06",
-   "active": 0,
-   "fresh": 0
-  },
   {
    "day": "2026-11-07",
    "active": 0,
@@ -174,8 +169,13 @@
   },
   {
    "day": "2026-12-05",
-   "active": 3,
+   "active": 4,
    "fresh": 1
+  },
+  {
+   "day": "2026-12-06",
+   "active": 0,
+   "fresh": 0
   }
  ],
  "funnel": [
@@ -213,7 +213,7 @@
   ],
   [
    "came back another day",
-   2
+   3
   ],
   [
    "played on 5+ days",
@@ -270,15 +270,15 @@
   },
   {
    "level": 4,
-   "games": 5,
-   "min": 5.2,
-   "words": 37
+   "games": 6,
+   "min": 8.9,
+   "words": 37.5
   },
   {
    "level": 5,
-   "games": 4,
-   "min": 15.1,
-   "words": 55.5
+   "games": 5,
+   "min": 17.1,
+   "words": 58
   },
   {
    "level": 6,
@@ -294,30 +294,30 @@
   }
  ],
  "words": {
-  "total": 567,
-  "avgLen": 3.63,
-  "invalidPer100": 9.5,
+  "total": 617,
+  "avgLen": 3.65,
+  "invalidPer100": 8.8,
   "wpm": 4.5,
   "lens": {
-   "3": 281,
-   "4": 229,
-   "5": 45,
+   "3": 298,
+   "4": 257,
+   "5": 50,
    "6": 8,
    "7": 3,
    "8": 1
   },
   "inputs": {
-   "tap": 335,
-   "drag": 207,
+   "tap": 340,
+   "drag": 252,
    "type": 25
   }
  },
  "sparks": {
-  "drops": 194,
-  "grounded": 191,
-  "groundedShare": 98.5,
-  "perGame": 9,
-  "groundedPerGame": 8
+  "drops": 217,
+  "grounded": 213,
+  "groundedShare": 98.2,
+  "perGame": 20,
+  "groundedPerGame": 21
  },
  "gems": {
   "made": {
@@ -326,7 +326,7 @@
    "prism": 1
   },
   "used": {
-   "mint": 41,
+   "mint": 45,
    "amber": 7,
    "cobalt": 3,
    "prism": 1
@@ -350,24 +350,24 @@
   "skipSec": null,
   "watchedThenWord": 100,
   "skippedThenWord": null,
-  "watchedBack": 25,
+  "watchedBack": 50,
   "skippedBack": null
  },
  "ui": {
-  "stats": 10.9,
-  "stashes": 6.5,
-  "stash": 2.2,
-  "howto": 4.3,
-  "pause": 15.2,
+  "stats": 10,
+  "stashes": 6,
+  "stash": 2,
+  "howto": 4,
+  "pause": 14,
   "sound": 0,
   "replay-intro": 0,
   "restart": 0,
-  "menu": 13,
-  "reset-stats": 2.2,
-  "reset-all": 2.2,
+  "menu": 12,
+  "reset-stats": 2,
+  "reset-all": 2,
   "telemetry-toggle": 0,
-  "shop": 6.5,
-  "log": 8.7,
+  "shop": 6,
+  "log": 8,
   "sniff": 0,
   "buy": 0,
   "reward": 0
@@ -404,7 +404,7 @@
   "reducedMotion": 0
  },
  "health": {
-  "sessionsWithErrors": 6.5,
+  "sessionsWithErrors": 6,
   "top": [
    {
     "at": "main.js:926",
@@ -421,7 +421,7 @@
    "medLevel": 3,
    "medMin": 4.5,
    "zapped": 25,
-   "avgLen": 3.5
+   "avgLen": 3.6
   },
   {
    "v": "v1.7",
