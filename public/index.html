@@ -42,10 +42,10 @@
         <button class="btn ghost shop-btn" data-action="shop" data-tip="Spend coins on characters, outfits and themes">🪙 <b id="menuCoins">0</b> · Shop</button>
       </div>
       <div class="menu-buttons">
-        <button class="btn primary" data-action="continue-classic" hidden>Continue Classic</button>
-        <button class="btn primary" data-action="new-classic" data-tip="Take your time: sparks move once per word">Classic <small>untimed, turn by turn</small></button>
-        <button class="btn" data-action="continue-action" hidden>Continue Action</button>
-        <button class="btn volt" data-action="new-action" data-tip="Sparks drop and surge on a timer">Action <small>sparks on a clock</small></button>
+        <button class="btn volt" data-action="continue-action" hidden>Continue Challenge</button>
+        <button class="btn volt" data-action="new-action" data-tip="Race the clock: sparks drop and surge on a timer">Challenge <small>sparks on a clock</small></button>
+        <button class="btn primary" data-action="continue-classic" hidden>Continue Endless</button>
+        <button class="btn primary" data-action="new-classic" data-tip="Take your time: sparks move once per word">Endless <small>no clock, turn by turn</small></button>
         <div class="menu-row">
           <button class="btn ghost" data-action="stashes" data-tip="Themed word collections you fill in across games">Stashes</button>
           <button class="btn ghost" data-action="stats" data-tip="Your records on this device">Stats</button>
@@ -65,7 +65,7 @@
       <button class="icon-btn" data-action="pause" data-tip="Pause and menu (Esc)" aria-label="Pause and menu">
         <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
-      <div class="mode-label" id="modeLabel">Classic</div>
+      <div class="mode-label" id="modeLabel">Challenge</div>
       <button class="rank-chip" id="rankChip" data-action="board" data-tip="Your place on this week's leaderboard" aria-label="This week's leaderboard" hidden></button>
       <div class="score-wrap" data-tip="Your score this game, and your best ever in this mode"><span class="score-label">Score</span><span id="score" aria-live="off">0</span><span class="best-line" id="bestLine" hidden>Best <b id="bestScore">0</b></span></div>
       <button class="icon-btn" data-action="log" data-tip="Your words this game, and your stashes" aria-label="Your words and stashes">

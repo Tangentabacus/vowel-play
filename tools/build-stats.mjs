@@ -295,7 +295,7 @@ ${tile(fmt(games.length), 'games')}${tile(fmt(S.words.total), 'words made')}${ti
     <li>${retLine(S.returned.week, 'played again a week or more after their first visit')}</li>
     <li>${retLine(S.returned.month, 'played again a month or more after their first visit')}</li></ul>
     <p class="note">Each counts only players whose first visit was long enough ago. A player who clears their browser data, or plays on a second device, counts as new.</p></section>
-  <section class="wide"><h2>Modes</h2>${table(['mode', 'games', 'players', 'median level', 'median minutes', 'median words', 'ended by a zap'], S.modes.map((m) => [m.mode === 'classic' ? 'Classic' : 'Action', fmt(m.games), fmt(m.players), fmt(m.medLevel), fmt(m.medMin), fmt(m.medWords), fmt(m.zapped, '%')]))}<p class="note">Levels, minutes and words are for finished games.</p></section>
+  <section class="wide"><h2>Modes</h2>${table(['mode', 'games', 'players', 'median level', 'median minutes', 'median words', 'ended by a zap'], S.modes.map((m) => [m.mode === 'classic' ? 'Endless' : 'Challenge', fmt(m.games), fmt(m.players), fmt(m.medLevel), fmt(m.medMin), fmt(m.medWords), fmt(m.zapped, '%')]))}<p class="note">Levels, minutes and words are for finished games.</p></section>
   <section><h2>Level games reach</h2><p class="note">Finished games, by the level they got to.</p>${bars(S.levelReached, { order: levelOrder, label: (k) => 'Level ' + k, top: 30 })}</section>
   <section><h2>Where sparks win</h2><p class="note">The level each zap happened on.</p>${bars(S.zapLevel, { order: levelOrder, label: (k) => 'Level ' + k, top: 30 })}</section>
   <section><h2>How games end</h2>${bars(S.ends, { of: games.length })}</section>

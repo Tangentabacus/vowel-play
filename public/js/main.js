@@ -18,6 +18,10 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const fmt = (n) => n.toLocaleString();
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// What players call each mode. Inside the game (saves, leaderboard, replays) they keep their
+// original ids: 'action' is Challenge, the main mode; 'classic' is Endless.
+const MODE_NAME = { action: 'Challenge', classic: 'Endless' };
+const MODE_ORDER = ['action', 'classic'];
 const showCh = (ch) => (ch === 'qu' ? 'Qu' : ch.toUpperCase());
 // Each level nudges the palette a little: the hue drifts gently within the
 // purple-blue family (11° per level) and the
@@ -303,7 +307,7 @@ function updateHUD() {
   $('#bonusInfo').textContent = game.bonusFound ? `Found ${game.bonusFound} · next worth ${fmt(300 * (game.bonusFound + 1))}` : 'Spell it for big points';
   $('#bestWord').innerHTML = game.best ? `${esc(game.best.word)}<small>${fmt(game.best.points)}</small>` : '—';
   $('#recent').innerHTML = game.words.slice(-7).reverse().map((w) => `<li><span>${esc(w.word)}</span><span>${fmt(w.points)}</span></li>`).join('');
-  $('#modeLabel').textContent = intro ? 'Intro' : game.mode === 'classic' ? 'Classic' : 'Action';
+  $('#modeLabel').textContent = intro ? 'Intro' : MODE_NAME[game.mode];
   setLevelLook(game.level);
   updateBest();
 }
@@ -732,7 +736,7 @@ async function introScript(ids) {
   g.react('alarm', 900);
   const spRect = () => tileEls.get(sp.id).getBoundingClientRect();
   spot(spRect(), 10);
-  await guideTo(spRect(), 'Uh oh, a spark! Each turn it burns the tile below it and sinks.');
+  await guideTo(spRect(), 'Uh oh, a spark! It burns the tile below it and sinks, bit by bit.');
   await introNext(`${TAP} to watch it sink ›`);
   for (let i = 0; i < 3; i++) {
     game.surge();
@@ -1243,7 +1247,7 @@ function renderRank() {
 }
 
 function boardFrame(mode, inner) {
-  const tabs = ['classic', 'action'].map((m) => `<button class="btn ${m === mode ? 'primary' : 'ghost'}" data-action="board" data-mode="${m}">${m === 'classic' ? 'Classic' : 'Action'}</button>`).join('');
+  const tabs = MODE_ORDER.map((m) => `<button class="btn ${m === mode ? 'primary' : 'ghost'}" data-action="board" data-mode="${m}">${MODE_NAME[m]}</button>`).join('');
   const r = untilReset();
   return `<h2>🏆 This week's leaderboard</h2><div class="btns tabs">${tabs}</div><div id="boardBody">${inner}</div>
     <p class="small">You're <b>${esc(lb.name)}</b>. Your best game this week counts. New week in ${r.left}.</p>
@@ -1261,7 +1265,7 @@ function drawBoard(b) {
     : '<p>No scores in this mode yet this week. Be the first!</p>';
 }
 async function openBoard(mode) {
-  mode = mode || (game ? game.mode : 'classic');
+  mode = mode || (game ? game.mode : 'action');
   syncScore(true);
   boardOpen = mode;
   openOverlay(boardFrame(mode, '<p class="small">Loading…</p>'));
@@ -1600,8 +1604,8 @@ function openHowTo() {
     <h3><span class="tilechip spark">A</span>Sparks</h3>
     <p>Spark tiles are live wires, and they're always vowels. They drop into random columns, rarely at first and more often as you level up (short words make drops more likely). Each turn a spark shorts out the tile beneath it and sinks a row. Use it in a word to ground it. Only one spark can sit on the bottom row at a time. If one reaches the bottom row:</p>
     <ul>
-      <li><b>Classic:</b> use it in your very next word, or it zaps Sprocket and the game is over.</li>
-      <li><b>Action:</b> sparks drop and surge on a clock, and you have 10 seconds once one reaches the bottom.</li>
+      <li><b>Challenge:</b> sparks drop and surge on a clock, and you have 10 seconds once one reaches the bottom.</li>
+      <li><b>Endless:</b> no clock. Sparks move once per word, and a spark on the bottom must go in your very next word.</li>
     </ul>
     <h3>The combo battery</h3>
     <p>Make words quickly, one after another, to charge Sprocket's battery (its chest lights and the meter under it). Each quick word in a chain charges it more. The charge holds for a moment after each word, then burns off. Fill it to set off <b>OVERDRIVE</b>: a big burst of points toward the next level, then double points for ${COMBO.overdriveSec} seconds.</p>
@@ -1621,18 +1625,13 @@ function openStats() {
   openOverlay(`
     <h2>Stats</h2>
     <p class="small">Saved on this device${s.firstPlayed ? ` since ${s.firstPlayed}` : ''}.</p>
-    <h3>Classic</h3>
+${MODE_ORDER.map((m) => `
+    <h3>${MODE_NAME[m]}</h3>
     <div class="stat-grid">
-      <div class="stat"><span>Games</span><b>${s.classic.played}</b></div>
-      <div class="stat"><span>Best score</span><b>${fmt(s.classic.best)}</b></div>
-      <div class="stat"><span>Best level</span><b>${s.classic.bestLevel}</b></div>
-    </div>
-    <h3>Action</h3>
-    <div class="stat-grid">
-      <div class="stat"><span>Games</span><b>${s.action.played}</b></div>
-      <div class="stat"><span>Best score</span><b>${fmt(s.action.best)}</b></div>
-      <div class="stat"><span>Best level</span><b>${s.action.bestLevel}</b></div>
-    </div>
+      <div class="stat"><span>Games</span><b>${s[m].played}</b></div>
+      <div class="stat"><span>Best score</span><b>${fmt(s[m].best)}</b></div>
+      <div class="stat"><span>Best level</span><b>${s[m].bestLevel}</b></div>
+    </div>`).join('')}
     <h3>Words</h3>
     <div class="stat-grid">
       <div class="stat"><span>Words made</span><b>${fmt(s.words)}</b></div>
@@ -1888,7 +1887,7 @@ document.addEventListener('click', (e) => {
           <li>all your stats and records</li>
           <li>every stash you've collected</li>
           <li>your coins, and everything you've unlocked</li>
-          <li>your saved Classic and Action games</li>
+          <li>your saved Challenge and Endless games</li>
           <li>the intro and Sprocket's tips (they'll show again)</li>
         </ul>
         <p class="small">Your sound settings stay. This can't be undone.</p>
