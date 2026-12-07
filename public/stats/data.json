@@ -1,17 +1,17 @@
 {
- "through": "2026-12-06",
- "players": 7,
- "newThisWeek": 7,
+ "through": "2026-12-07",
+ "players": 8,
+ "newThisWeek": 8,
  "active": {
   "day": 1,
-  "week": 7,
-  "month": 7
+  "week": 8,
+  "month": 8
  },
- "sessions": 51,
+ "sessions": 53,
  "hours": 3.4,
  "medSessionMin": 0.5,
- "medPlayMinPerPlayer": 44,
- "medSessionsPerPlayer": 4,
+ "medPlayMinPerPlayer": 25.2,
+ "medSessionsPerPlayer": 3.5,
  "returned": {
   "day": {
    "pool": 7,
@@ -27,11 +27,6 @@
   }
  },
  "daily": [
-  {
-   "day": "2026-11-07",
-   "active": 0,
-   "fresh": 0
-  },
   {
    "day": "2026-11-08",
    "active": 0,
@@ -176,12 +171,17 @@
    "day": "2026-12-06",
    "active": 1,
    "fresh": 0
+  },
+  {
+   "day": "2026-12-07",
+   "active": 1,
+   "fresh": 1
   }
  ],
  "funnel": [
   [
    "opened the game",
-   7
+   8
   ],
   [
    "started a game",
@@ -294,13 +294,13 @@
   }
  ],
  "words": {
-  "total": 620,
+  "total": 624,
   "avgLen": 3.65,
   "invalidPer100": 8.7,
   "wpm": 4.5,
   "lens": {
-   "3": 298,
-   "4": 258,
+   "3": 299,
+   "4": 261,
    "5": 51,
    "6": 9,
    "7": 3,
@@ -308,14 +308,14 @@
   },
   "inputs": {
    "tap": 340,
-   "drag": 255,
+   "drag": 259,
    "type": 25
   }
  },
  "sparks": {
-  "drops": 217,
+  "drops": 218,
   "grounded": 215,
-  "groundedShare": 99.1,
+  "groundedShare": 98.6,
   "perGame": 20,
   "groundedPerGame": 21
  },
@@ -326,7 +326,7 @@
    "prism": 1
   },
   "used": {
-   "mint": 46,
+   "mint": 47,
    "amber": 7,
    "cobalt": 3,
    "prism": 1
@@ -354,20 +354,20 @@
   "skippedBack": null
  },
  "ui": {
-  "stats": 9.8,
-  "stashes": 5.9,
-  "stash": 2,
-  "howto": 3.9,
-  "pause": 13.7,
+  "stats": 9.4,
+  "stashes": 5.7,
+  "stash": 1.9,
+  "howto": 3.8,
+  "pause": 13.2,
   "sound": 0,
   "replay-intro": 0,
   "restart": 0,
-  "menu": 11.8,
-  "reset-stats": 2,
-  "reset-all": 2,
+  "menu": 11.3,
+  "reset-stats": 1.9,
+  "reset-all": 1.9,
   "telemetry-toggle": 0,
-  "shop": 5.9,
-  "log": 7.8,
+  "shop": 5.7,
+  "log": 7.5,
   "sniff": 0,
   "buy": 0,
   "reward": 0
@@ -375,26 +375,26 @@
  "audience": {
   "device": {
    "desktop": 3,
-   "phone": 4
+   "phone": 5
   },
   "os": {
    "windows": 2,
-   "ios": 4,
+   "ios": 5,
    "mac": 1
   },
   "browser": {
    "chrome": 3,
-   "safari": 4
+   "safari": 5
   },
   "country": {
-   "US": 7
+   "US": 8
   },
   "language": {
-   "en": 7
+   "en": 8
   },
   "width": {
    "768–1199px": 1,
-   "400–767px": 4,
+   "400–767px": 5,
    "under 400px": 1,
    "1200px+": 1
   },
@@ -404,7 +404,7 @@
   "reducedMotion": 0
  },
  "health": {
-  "sessionsWithErrors": 5.9,
+  "sessionsWithErrors": 5.7,
   "top": [
    {
     "at": "main.js:926",
@@ -416,7 +416,7 @@
  "versions": [
   {
    "v": "v1.8",
-   "players": 7,
+   "players": 8,
    "games": 8,
    "medLevel": 3,
    "medMin": 4.5,
