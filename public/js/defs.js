@@ -1,10 +1,16 @@
 /* ---------- word definitions ----------
-   Every 5 to 10 words (picked at random), Sprocket says what one of your words means. It uses
-   its own short definitions first (data/defs.json: every stash word and many common words,
-   written to be accurate, some of them silly). For other words it asks
-   the Free Dictionary API (dictionaryapi.dev, which draws on Wiktionary) and uses the word's main
-   meaning (its first sense), not slang or rare ones. Words it has already defined are skipped, so repeats are rare.
-   define(word) looks one up on request, for the word list. */
+   Every 5 to 10 words (picked at random), Sprocket says what one of your words means, and any
+   word in the word list can be tapped for its meaning (define). Where they come from, in order:
+     1. Sprocket's own (data/defs.json): every stash word and many common words, written to be
+        accurate, some of them silly.
+     2. WordNet, Princeton's free dictionary, shipped with the game (data/defs/a.json ... z.json,
+        built by tools/build-defs.mjs; a letter's file loads the first time it's needed). Works
+        offline and never runs out.
+     3. Only if neither has it: the Free Dictionary API (dictionaryapi.dev, from Wiktionary), using
+        the word's main meaning. It turns people away after a burst of lookups, so the game backs
+        off for a few minutes when it does.
+   Plurals and past tenses fall back to their base word. Words already defined are skipped by the
+   random definitions, so repeats are rare. */
 import { store } from './store.js';
 
 const API = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
@@ -15,6 +21,19 @@ const SKIP = /\b(sex\w*|genital|alluring|seductive|penis|vagina|drug|kill|murder
 
 let curated = null;
 const loading = fetch('data/defs.json').then((r) => r.json()).then((d) => { curated = d; }).catch(() => { curated = {}; });
+
+// WordNet, one file per first letter, loaded when first needed (and retried if it failed).
+const letters = new Map();
+function wordnet(w) {
+  const k = w[0];
+  if (!/^[a-z]$/.test(k)) return Promise.resolve(null);
+  if (!letters.has(k)) {
+    const p = fetch(`data/defs/${k}.json`).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+    letters.set(k, p);
+    p.catch(() => letters.delete(k));
+  }
+  return letters.get(k).then((d) => d[w] || null, () => null);
+}
 
 const nextGap = () => 5 + Math.floor(Math.random() * 6); // 5..10 words
 
@@ -50,12 +69,12 @@ export class Definer {
     if (!this.cache.has(w)) {
       this.cache.set(w, (async () => {
         await loading;
-        // plurals and past tenses often have no entry of their own: try the base word too.
-        // Sprocket's own definitions come first (for the word or its base), then the dictionary.
+        // plurals and past tenses often have no entry of their own: try the base word too, most
+        // likely first. For each form, Sprocket's own definition, else WordNet's.
         const forms = [w, ...baseForms(w)];
         const label = (v, text) => (v === w ? text : `(${v.toUpperCase()}) ${text}`);
-        for (const v of forms) if (curated[v]) return label(v, curated[v]);
-        for (const v of forms) { const text = await lookUp(v); if (text) return label(v, text); }
+        for (const v of forms) { const text = curated[v] || (await wordnet(v)); if (text) return label(v, text); }
+        for (const v of forms.slice(0, 2)) { const text = await lookUp(v); if (text) return label(v, text); }
         return null;
       })());
     }
@@ -65,17 +84,31 @@ export class Definer {
   }
 }
 
-// Likely base words for an inflected word: ropes → rope, boxes → box, jumped → jump, baking → bake.
+// Likely base words for an inflected word: ropes → rope, boxes → box, jumped → jump, baking → bake,
+// stopped → stop, children → child.
+const IRREGULAR = { men: 'man', women: 'woman', children: 'child', mice: 'mouse', geese: 'goose', feet: 'foot', teeth: 'tooth',
+  oxen: 'ox', lice: 'louse', knives: 'knife', wives: 'wife', lives: 'life', leaves: 'leaf', wolves: 'wolf', shelves: 'shelf',
+  halves: 'half', ran: 'run', ate: 'eat', went: 'go', saw: 'see', took: 'take', gave: 'give', came: 'come', made: 'make',
+  told: 'tell', sold: 'sell', flew: 'fly', drew: 'draw', grew: 'grow', threw: 'throw', knew: 'know', wrote: 'write', rode: 'ride',
+  drove: 'drive', froze: 'freeze', spoke: 'speak', broke: 'break', woke: 'wake', sang: 'sing', rang: 'ring', swam: 'swim',
+  began: 'begin', drank: 'drink', sank: 'sink', shown: 'show', seen: 'see', taken: 'take', given: 'give', eaten: 'eat',
+  fallen: 'fall', hidden: 'hide', bitten: 'bite', better: 'good', best: 'good', worse: 'bad', worst: 'bad' };
 function baseForms(w) {
   const out = [];
+  if (IRREGULAR[w]) out.push(IRREGULAR[w]);
+  const stem = (w.match(/^(.*)(ed|ing|er|est)$/) || [])[1] || '';
+  if (stem.length >= 3 && stem.at(-1) === stem.at(-2) && /[b-df-hj-np-tv-z]/.test(stem.at(-1))) out.push(stem.slice(0, -1));
   if (/ies$/.test(w)) out.push(w.slice(0, -3) + 'y');
-  if (/es$/.test(w)) out.push(w.slice(0, -2));
-  if (/s$/.test(w) && !/ss$/.test(w)) out.push(w.slice(0, -1));
+  if (/s$/.test(w) && !/ss$/.test(w)) out.push(w.slice(0, -1));   // stares → stare
+  if (/es$/.test(w)) out.push(w.slice(0, -2));                     // boxes → box
   if (/ied$/.test(w)) out.push(w.slice(0, -3) + 'y');
-  if (/ed$/.test(w)) out.push(w.slice(0, -2), w.slice(0, -1));
+  if (/ed$/.test(w)) out.push(w.slice(0, -1), w.slice(0, -2));     // baked → bake, jumped → jump
   if (/ing$/.test(w)) out.push(w.slice(0, -3), w.slice(0, -3) + 'e');
-  return [...new Set(out)].filter((x) => x.length >= 3).slice(0, 3);
+  if (/(er|est)$/.test(w)) { const s = w.replace(/(er|est)$/, ''); out.push(s, s + 'e', s.replace(/i$/, 'y')); }
+  return [...new Set(out)].filter((x) => x.length >= 2 && x !== w).slice(0, 4);
 }
+
+let apiPausedUntil = 0;
 
 // Labels that mean "not the everyday meaning".
 const ODD = /^\(?(slang|informal|colloquial|archaic|obsolete|dated|rare|dialect|nonstandard|figurative|vulgar|offensive|plural of|alternative|misspelling|abbreviation|initialism)\b/i;
@@ -129,8 +162,10 @@ export async function lookUp(w) {
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 3500);
+    if (Date.now() < apiPausedUntil) return null;
     const r = await fetch(API + encodeURIComponent(w), { signal: ctl.signal, credentials: 'omit' });
     clearTimeout(t);
+    if (r.status === 429) { apiPausedUntil = Date.now() + 5 * 60_000; return null; } // too many: back off
     if (!r.ok) return null;
     const data = await r.json();
     const senses = [];
