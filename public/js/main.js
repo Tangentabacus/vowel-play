@@ -76,6 +76,17 @@ function loadStats() {
 }
 const stats = loadStats();
 const hoardProgress = store.get('hoards', {});
+// Stashes can change between versions (a word moves to a better stash, or one is added). Every
+// word a player has found counts wherever it lives now, and nothing that left a stash lingers.
+function fitProgress() {
+  const found = new Set(Object.values(hoardProgress).flat());
+  for (const id of Object.keys(hoardProgress)) delete hoardProgress[id];
+  for (const h of hoards) {
+    const got = h.words.filter((w) => found.has(w));
+    if (got.length) hoardProgress[h.id] = got;
+  }
+  store.set('hoards', hoardProgress);
+}
 let hoards = [];
 
 // ---------- coins and unlocks (this device only; never part of the score) ----------
@@ -112,7 +123,7 @@ dress(wallet.look);
 const dict = new Dictionary();
 const ready = Promise.all([
   dict.load(),
-  fetch('data/hoards.json').then((r) => r.json()).then((h) => { hoards = h; setThemes(h); }),
+  fetch('data/hoards.json').then((r) => r.json()).then((h) => { hoards = h; setThemes(h); fitProgress(); }),
 ]).then(() => {
   $('#dictStatus').textContent = `${fmt(dict.list.length)} words ready`;
 }).catch((err) => {
