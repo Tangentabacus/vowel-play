@@ -1,5 +1,5 @@
 {
- "through": "2026-12-09",
+ "through": "2026-12-10",
  "players": 13,
  "newThisWeek": 13,
  "active": {
@@ -7,7 +7,7 @@
   "week": 13,
   "month": 13
  },
- "sessions": 70,
+ "sessions": 71,
  "hours": 4.8,
  "medSessionMin": 0.6,
  "medPlayMinPerPlayer": 4.3,
@@ -27,11 +27,6 @@
   }
  },
  "daily": [
-  {
-   "day": "2026-11-10",
-   "active": 0,
-   "fresh": 0
-  },
   {
    "day": "2026-11-11",
    "active": 0,
@@ -174,6 +169,11 @@
   },
   {
    "day": "2026-12-09",
+   "active": 1,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-10",
    "active": 0,
    "fresh": 0
   }
@@ -366,20 +366,20 @@
   "skippedBack": 0
  },
  "ui": {
-  "stats": 10,
-  "stashes": 8.6,
-  "stash": 4.3,
-  "howto": 2.9,
-  "pause": 15.7,
+  "stats": 9.9,
+  "stashes": 8.5,
+  "stash": 4.2,
+  "howto": 2.8,
+  "pause": 15.5,
   "sound": 0,
   "replay-intro": 0,
   "restart": 0,
-  "menu": 14.3,
+  "menu": 14.1,
   "reset-stats": 1.4,
   "reset-all": 1.4,
   "telemetry-toggle": 0,
-  "shop": 8.6,
-  "log": 7.1,
+  "shop": 8.5,
+  "log": 7,
   "sniff": 0,
   "buy": 0,
   "reward": 0
@@ -417,7 +417,7 @@
   "reducedMotion": 0
  },
  "health": {
-  "sessionsWithErrors": 4.3,
+  "sessionsWithErrors": 4.2,
   "top": [
    {
     "at": "main.js:926",
