@@ -3,13 +3,13 @@
  "players": 13,
  "newThisWeek": 13,
  "active": {
-  "day": 0,
+  "day": 1,
   "week": 13,
   "month": 13
  },
- "sessions": 71,
+ "sessions": 72,
  "hours": 4.8,
- "medSessionMin": 0.6,
+ "medSessionMin": 0.5,
  "medPlayMinPerPlayer": 4.3,
  "medSessionsPerPlayer": 2,
  "returned": {
@@ -174,7 +174,7 @@
   },
   {
    "day": "2026-12-10",
-   "active": 0,
+   "active": 1,
    "fresh": 0
   }
  ],
@@ -366,20 +366,20 @@
   "skippedBack": 0
  },
  "ui": {
-  "stats": 9.9,
-  "stashes": 8.5,
+  "stats": 9.7,
+  "stashes": 8.3,
   "stash": 4.2,
   "howto": 2.8,
-  "pause": 15.5,
+  "pause": 15.3,
   "sound": 0,
   "replay-intro": 0,
   "restart": 0,
-  "menu": 14.1,
+  "menu": 13.9,
   "reset-stats": 1.4,
   "reset-all": 1.4,
   "telemetry-toggle": 0,
-  "shop": 8.5,
-  "log": 7,
+  "shop": 8.3,
+  "log": 6.9,
   "sniff": 0,
   "buy": 0,
   "reward": 0
