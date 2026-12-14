@@ -1,14 +1,14 @@
 {
- "through": "2026-12-13",
+ "through": "2026-12-14",
  "players": 15,
- "newThisWeek": 8,
+ "newThisWeek": 5,
  "active": {
   "day": 0,
-  "week": 10,
+  "week": 8,
   "month": 15
  },
  "sessions": 80,
- "hours": 9.6,
+ "hours": 11.7,
  "medSessionMin": 0.6,
  "medPlayMinPerPlayer": 6.3,
  "medSessionsPerPlayer": 2,
@@ -18,7 +18,7 @@
    "n": 4
   },
   "week": {
-   "pool": 7,
+   "pool": 10,
    "n": 1
   },
   "month": {
@@ -27,11 +27,6 @@
   }
  },
  "daily": [
-  {
-   "day": "2026-11-14",
-   "active": 0,
-   "fresh": 0
-  },
   {
    "day": "2026-11-15",
    "active": 0,
@@ -176,6 +171,11 @@
    "day": "2026-12-13",
    "active": 0,
    "fresh": 0
+  },
+  {
+   "day": "2026-12-14",
+   "active": 0,
+   "fresh": 0
   }
  ],
  "funnel": [
@@ -205,7 +205,7 @@
   ],
   [
    "reached level 10",
-   1
+   2
   ],
   [
    "played 2+ games",
@@ -223,12 +223,12 @@
  "modes": [
   {
    "mode": "classic",
-   "games": 15,
+   "games": 16,
    "players": 9,
    "medLevel": 5,
    "medMin": 12.7,
    "medWords": 53.5,
-   "zapped": 0
+   "zapped": 8.3
   },
   {
    "mode": "action",
@@ -241,28 +241,30 @@
   }
  ],
  "levelReached": {
-  "1": 2,
+  "1": 3,
   "2": 3,
   "4": 1,
   "6": 1,
   "7": 2,
   "8": 1,
-  "9": 1
+  "9": 1,
+  "10": 1
  },
  "zapLevel": {
-  "2": 1
+  "2": 1,
+  "10": 1
  },
  "ends": {
   "left for a new game": 5,
   "still going or left mid-game": 11,
-  "zapped by a spark": 1,
+  "zapped by a spark": 2,
   "restarted": 1
  },
  "pace": [
   {
    "level": 2,
-   "games": 14,
-   "min": 2.6,
+   "games": 15,
+   "min": 2.7,
    "words": 10
   },
   {
@@ -297,9 +299,9 @@
   },
   {
    "level": 10,
-   "games": 1,
-   "min": 37.9,
-   "words": 173
+   "games": 2,
+   "min": 99.1,
+   "words": 192.5
   },
   {
    "level": 12,
@@ -309,30 +311,30 @@
   }
  ],
  "words": {
-  "total": 1440,
+  "total": 1512,
   "avgLen": 3.71,
-  "invalidPer100": 6,
-  "wpm": 3,
+  "invalidPer100": 5.7,
+  "wpm": 2.9,
   "lens": {
-   "3": 630,
-   "4": 631,
-   "5": 154,
+   "3": 650,
+   "4": 679,
+   "5": 158,
    "6": 19,
    "7": 5,
    "8": 1
   },
   "inputs": {
    "tap": 530,
-   "drag": 885,
+   "drag": 957,
    "type": 25
   }
  },
  "sparks": {
-  "drops": 576,
-  "grounded": 577,
-  "groundedShare": 100.2,
-  "perGame": 38.5,
-  "groundedPerGame": 39
+  "drops": 610,
+  "grounded": 609,
+  "groundedShare": 99.8,
+  "perGame": 37,
+  "groundedPerGame": 36
  },
  "gems": {
   "made": {
@@ -341,8 +343,8 @@
    "prism": 1
   },
   "used": {
-   "mint": 139,
-   "amber": 15,
+   "mint": 143,
+   "amber": 16,
    "cobalt": 5,
    "prism": 1
   }
@@ -350,13 +352,13 @@
  "extras": {
   "scramblesPerGame": 0,
   "bonusGames": 0,
-  "stashPerGame": 5
+  "stashPerGame": 4
  },
  "combo": {
-  "gamesWithOverdrive": 43.8,
+  "gamesWithOverdrive": 41.2,
   "overdrivesPerGame": 0,
-  "medBestChain": 5.5,
-  "hintedGames": 56.3
+  "medBestChain": 5,
+  "hintedGames": 52.9
  },
  "intro": {
   "shown": 8,
@@ -434,10 +436,10 @@
   {
    "v": "v1.8",
    "players": 15,
-   "games": 15,
+   "games": 16,
    "medLevel": 3,
    "medMin": 6.1,
-   "zapped": 12.5,
+   "zapped": 20,
    "avgLen": 3.7
   },
   {
