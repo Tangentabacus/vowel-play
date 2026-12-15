@@ -8,7 +8,7 @@
   "month": 15
  },
  "sessions": 80,
- "hours": 11.7,
+ "hours": 12.2,
  "medSessionMin": 0.6,
  "medPlayMinPerPlayer": 6.3,
  "medSessionsPerPlayer": 2,
@@ -223,12 +223,12 @@
  "modes": [
   {
    "mode": "classic",
-   "games": 16,
+   "games": 17,
    "players": 9,
-   "medLevel": 5,
-   "medMin": 12.7,
-   "medWords": 53.5,
-   "zapped": 8.3
+   "medLevel": 4,
+   "medMin": 19,
+   "medWords": 34,
+   "zapped": 15.4
   },
   {
    "mode": "action",
@@ -243,6 +243,7 @@
  "levelReached": {
   "1": 3,
   "2": 3,
+  "3": 1,
   "4": 1,
   "6": 1,
   "7": 2,
@@ -252,25 +253,26 @@
  },
  "zapLevel": {
   "2": 1,
+  "3": 1,
   "10": 1
  },
  "ends": {
   "left for a new game": 5,
   "still going or left mid-game": 11,
-  "zapped by a spark": 2,
+  "zapped by a spark": 3,
   "restarted": 1
  },
  "pace": [
   {
    "level": 2,
-   "games": 15,
-   "min": 2.7,
-   "words": 10
+   "games": 16,
+   "min": 2.9,
+   "words": 9.5
   },
   {
    "level": 3,
-   "games": 11,
-   "min": 8.3,
+   "games": 13,
+   "min": 9.9,
    "words": 21
   },
   {
@@ -311,39 +313,39 @@
   }
  ],
  "words": {
-  "total": 1512,
-  "avgLen": 3.71,
-  "invalidPer100": 5.7,
+  "total": 1557,
+  "avgLen": 3.72,
+  "invalidPer100": 5.5,
   "wpm": 2.9,
   "lens": {
-   "3": 650,
-   "4": 679,
-   "5": 158,
-   "6": 19,
+   "3": 664,
+   "4": 701,
+   "5": 164,
+   "6": 22,
    "7": 5,
    "8": 1
   },
   "inputs": {
    "tap": 530,
-   "drag": 957,
+   "drag": 1002,
    "type": 25
   }
  },
  "sparks": {
-  "drops": 610,
-  "grounded": 609,
-  "groundedShare": 99.8,
-  "perGame": 37,
-  "groundedPerGame": 36
+  "drops": 619,
+  "grounded": 617,
+  "groundedShare": 99.7,
+  "perGame": 28.5,
+  "groundedPerGame": 28.5
  },
  "gems": {
   "made": {
-   "amber": 19,
+   "amber": 22,
    "cobalt": 5,
    "prism": 1
   },
   "used": {
-   "mint": 143,
+   "mint": 148,
    "amber": 16,
    "cobalt": 5,
    "prism": 1
@@ -352,13 +354,13 @@
  "extras": {
   "scramblesPerGame": 0,
   "bonusGames": 0,
-  "stashPerGame": 4
+  "stashPerGame": 3.5
  },
  "combo": {
-  "gamesWithOverdrive": 41.2,
+  "gamesWithOverdrive": 38.9,
   "overdrivesPerGame": 0,
   "medBestChain": 5,
-  "hintedGames": 52.9
+  "hintedGames": 50
  },
  "intro": {
   "shown": 8,
@@ -436,10 +438,10 @@
   {
    "v": "v1.8",
    "players": 15,
-   "games": 16,
+   "games": 17,
    "medLevel": 3,
-   "medMin": 6.1,
-   "zapped": 20,
+   "medMin": 6.3,
+   "zapped": 27.3,
    "avgLen": 3.7
   },
   {
