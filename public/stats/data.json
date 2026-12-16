@@ -1,24 +1,24 @@
 {
- "through": "2026-12-14",
+ "through": "2026-12-16",
  "players": 15,
- "newThisWeek": 5,
+ "newThisWeek": 2,
  "active": {
   "day": 0,
-  "week": 8,
+  "week": 4,
   "month": 15
  },
- "sessions": 80,
- "hours": 12.2,
+ "sessions": 82,
+ "hours": 14,
  "medSessionMin": 0.6,
  "medPlayMinPerPlayer": 6.3,
- "medSessionsPerPlayer": 2,
+ "medSessionsPerPlayer": 3,
  "returned": {
   "day": {
    "pool": 15,
-   "n": 4
+   "n": 6
   },
   "week": {
-   "pool": 10,
+   "pool": 13,
    "n": 1
   },
   "month": {
@@ -27,16 +27,6 @@
   }
  },
  "daily": [
-  {
-   "day": "2026-11-15",
-   "active": 0,
-   "fresh": 0
-  },
-  {
-   "day": "2026-11-16",
-   "active": 0,
-   "fresh": 0
-  },
   {
    "day": "2026-11-17",
    "active": 0,
@@ -176,6 +166,16 @@
    "day": "2026-12-14",
    "active": 0,
    "fresh": 0
+  },
+  {
+   "day": "2026-12-15",
+   "active": 2,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-16",
+   "active": 0,
+   "fresh": 0
   }
  ],
  "funnel": [
@@ -205,7 +205,7 @@
   ],
   [
    "reached level 10",
-   2
+   3
   ],
   [
    "played 2+ games",
@@ -213,7 +213,7 @@
   ],
   [
    "came back another day",
-   4
+   6
   ],
   [
    "played on 5+ days",
@@ -225,10 +225,10 @@
    "mode": "classic",
    "games": 17,
    "players": 9,
-   "medLevel": 4,
-   "medMin": 19,
-   "medWords": 34,
-   "zapped": 15.4
+   "medLevel": 5,
+   "medMin": 21.5,
+   "medWords": 53.5,
+   "zapped": 14.3
   },
   {
    "mode": "action",
@@ -237,17 +237,17 @@
    "medLevel": 2,
    "medMin": 3,
    "medWords": 14,
-   "zapped": 100
+   "zapped": 33.3
   }
  ],
  "levelReached": {
-  "1": 3,
+  "1": 4,
   "2": 3,
   "3": 1,
   "4": 1,
-  "6": 1,
+  "6": 2,
   "7": 2,
-  "8": 1,
+  "8": 2,
   "9": 1,
   "10": 1
  },
@@ -277,8 +277,8 @@
   },
   {
    "level": 4,
-   "games": 11,
-   "min": 16.4,
+   "games": 12,
+   "min": 17.1,
    "words": 37
   },
   {
@@ -301,9 +301,9 @@
   },
   {
    "level": 10,
-   "games": 2,
-   "min": 99.1,
-   "words": 192.5
+   "games": 3,
+   "min": 111.3,
+   "words": 207
   },
   {
    "level": 12,
@@ -313,40 +313,40 @@
   }
  ],
  "words": {
-  "total": 1557,
-  "avgLen": 3.72,
-  "invalidPer100": 5.5,
+  "total": 1723,
+  "avgLen": 3.74,
+  "invalidPer100": 5.1,
   "wpm": 2.9,
   "lens": {
-   "3": 664,
-   "4": 701,
-   "5": 164,
-   "6": 22,
+   "3": 710,
+   "4": 791,
+   "5": 191,
+   "6": 25,
    "7": 5,
    "8": 1
   },
   "inputs": {
    "tap": 530,
-   "drag": 1002,
+   "drag": 1168,
    "type": 25
   }
  },
  "sparks": {
-  "drops": 619,
-  "grounded": 617,
-  "groundedShare": 99.7,
+  "drops": 689,
+  "grounded": 695,
+  "groundedShare": 100.9,
   "perGame": 28.5,
   "groundedPerGame": 28.5
  },
  "gems": {
   "made": {
-   "amber": 22,
+   "amber": 25,
    "cobalt": 5,
    "prism": 1
   },
   "used": {
-   "mint": 148,
-   "amber": 16,
+   "mint": 172,
+   "amber": 20,
    "cobalt": 5,
    "prism": 1
   }
@@ -369,25 +369,25 @@
   "skipSec": 6,
   "watchedThenWord": 100,
   "skippedThenWord": 100,
-  "watchedBack": 42.9,
+  "watchedBack": 71.4,
   "skippedBack": 0
  },
  "ui": {
-  "stats": 8.8,
-  "stashes": 8.8,
-  "stash": 3.8,
-  "howto": 2.5,
-  "pause": 16.3,
+  "stats": 8.5,
+  "stashes": 8.5,
+  "stash": 3.7,
+  "howto": 2.4,
+  "pause": 15.9,
   "sound": 0,
   "replay-intro": 0,
-  "restart": 1.3,
-  "menu": 15,
-  "reset-stats": 1.3,
-  "reset-all": 1.3,
+  "restart": 1.2,
+  "menu": 14.6,
+  "reset-stats": 1.2,
+  "reset-all": 1.2,
   "telemetry-toggle": 0,
-  "shop": 10,
-  "log": 11.3,
-  "sniff": 2.5,
+  "shop": 9.8,
+  "log": 12.2,
+  "sniff": 3.7,
   "buy": 0,
   "reward": 0
  },
@@ -425,7 +425,7 @@
   "reducedMotion": 0
  },
  "health": {
-  "sessionsWithErrors": 3.8,
+  "sessionsWithErrors": 3.7,
   "top": [
    {
     "at": "main.js:926",
@@ -439,9 +439,9 @@
    "v": "v1.8",
    "players": 15,
    "games": 17,
-   "medLevel": 3,
-   "medMin": 6.3,
-   "zapped": 27.3,
+   "medLevel": 3.5,
+   "medMin": 6.9,
+   "zapped": 21.4,
    "avgLen": 3.7
   },
   {
