@@ -1,15 +1,15 @@
 {
- "through": "2026-12-16",
+ "through": "2026-12-18",
  "players": 15,
- "newThisWeek": 2,
+ "newThisWeek": 1,
  "active": {
-  "day": 0,
-  "week": 4,
+  "day": 1,
+  "week": 3,
   "month": 15
  },
- "sessions": 82,
- "hours": 14,
- "medSessionMin": 0.6,
+ "sessions": 83,
+ "hours": 14.1,
+ "medSessionMin": 0.7,
  "medPlayMinPerPlayer": 6.3,
  "medSessionsPerPlayer": 3,
  "returned": {
@@ -18,7 +18,7 @@
    "n": 6
   },
   "week": {
-   "pool": 13,
+   "pool": 14,
    "n": 1
   },
   "month": {
@@ -27,16 +27,6 @@
   }
  },
  "daily": [
-  {
-   "day": "2026-11-17",
-   "active": 0,
-   "fresh": 0
-  },
-  {
-   "day": "2026-11-18",
-   "active": 0,
-   "fresh": 0
-  },
   {
    "day": "2026-11-19",
    "active": 0,
@@ -176,6 +166,16 @@
    "day": "2026-12-16",
    "active": 0,
    "fresh": 0
+  },
+  {
+   "day": "2026-12-17",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-18",
+   "active": 1,
+   "fresh": 0
   }
  ],
  "funnel": [
@@ -313,40 +313,40 @@
   }
  ],
  "words": {
-  "total": 1723,
+  "total": 1738,
   "avgLen": 3.74,
   "invalidPer100": 5.1,
   "wpm": 2.9,
   "lens": {
-   "3": 710,
-   "4": 791,
+   "3": 711,
+   "4": 804,
    "5": 191,
-   "6": 25,
+   "6": 26,
    "7": 5,
    "8": 1
   },
   "inputs": {
    "tap": 530,
-   "drag": 1168,
+   "drag": 1183,
    "type": 25
   }
  },
  "sparks": {
-  "drops": 689,
-  "grounded": 695,
-  "groundedShare": 100.9,
+  "drops": 695,
+  "grounded": 700,
+  "groundedShare": 100.7,
   "perGame": 28.5,
   "groundedPerGame": 28.5
  },
  "gems": {
   "made": {
-   "amber": 25,
+   "amber": 26,
    "cobalt": 5,
    "prism": 1
   },
   "used": {
-   "mint": 172,
-   "amber": 20,
+   "mint": 173,
+   "amber": 21,
    "cobalt": 5,
    "prism": 1
   }
@@ -373,21 +373,21 @@
   "skippedBack": 0
  },
  "ui": {
-  "stats": 8.5,
-  "stashes": 8.5,
-  "stash": 3.7,
+  "stats": 8.4,
+  "stashes": 8.4,
+  "stash": 3.6,
   "howto": 2.4,
-  "pause": 15.9,
+  "pause": 15.7,
   "sound": 0,
   "replay-intro": 0,
   "restart": 1.2,
-  "menu": 14.6,
+  "menu": 14.5,
   "reset-stats": 1.2,
   "reset-all": 1.2,
   "telemetry-toggle": 0,
-  "shop": 9.8,
-  "log": 12.2,
-  "sniff": 3.7,
+  "shop": 9.6,
+  "log": 12,
+  "sniff": 3.6,
   "buy": 0,
   "reward": 0
  },
@@ -425,7 +425,7 @@
   "reducedMotion": 0
  },
  "health": {
-  "sessionsWithErrors": 3.7,
+  "sessionsWithErrors": 3.6,
   "top": [
    {
     "at": "main.js:926",
