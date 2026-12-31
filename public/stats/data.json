@@ -1,25 +1,25 @@
 {
- "through": "2026-12-27",
+ "through": "2026-12-31",
  "players": 16,
  "newThisWeek": 1,
  "active": {
-  "day": 1,
-  "week": 1,
+  "day": 0,
+  "week": 2,
   "month": 16
  },
- "sessions": 85,
+ "sessions": 86,
  "hours": 14.1,
  "medSessionMin": 0.6,
  "medPlayMinPerPlayer": 5.3,
  "medSessionsPerPlayer": 2.5,
  "returned": {
   "day": {
-   "pool": 15,
-   "n": 6
+   "pool": 16,
+   "n": 7
   },
   "week": {
    "pool": 15,
-   "n": 2
+   "n": 3
   },
   "month": {
    "pool": 0,
@@ -27,26 +27,6 @@
   }
  },
  "daily": [
-  {
-   "day": "2026-11-28",
-   "active": 0,
-   "fresh": 0
-  },
-  {
-   "day": "2026-11-29",
-   "active": 0,
-   "fresh": 0
-  },
-  {
-   "day": "2026-11-30",
-   "active": 0,
-   "fresh": 0
-  },
-  {
-   "day": "2026-12-01",
-   "active": 0,
-   "fresh": 0
-  },
   {
    "day": "2026-12-02",
    "active": 0,
@@ -176,6 +156,26 @@
    "day": "2026-12-27",
    "active": 1,
    "fresh": 1
+  },
+  {
+   "day": "2026-12-28",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-29",
+   "active": 0,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-30",
+   "active": 1,
+   "fresh": 0
+  },
+  {
+   "day": "2026-12-31",
+   "active": 0,
+   "fresh": 0
   }
  ],
  "funnel": [
@@ -213,7 +213,7 @@
   ],
   [
    "came back another day",
-   6
+   7
   ],
   [
    "played on 5+ days",
@@ -223,7 +223,7 @@
  "modes": [
   {
    "mode": "classic",
-   "games": 17,
+   "games": 18,
    "players": 9,
    "medLevel": 6,
    "medMin": 41,
@@ -259,7 +259,7 @@
   "10": 1
  },
  "ends": {
-  "left for a new game": 5,
+  "left for a new game": 6,
   "still going or left mid-game": 11,
   "zapped by a spark": 3,
   "restarted": 1
@@ -371,24 +371,24 @@
   "skipSec": 6,
   "watchedThenWord": 100,
   "skippedThenWord": 100,
-  "watchedBack": 71.4,
+  "watchedBack": 85.7,
   "skippedBack": 0
  },
  "ui": {
-  "stats": 8.2,
-  "stashes": 8.2,
+  "stats": 8.1,
+  "stashes": 8.1,
   "stash": 3.5,
-  "howto": 2.4,
-  "pause": 15.3,
+  "howto": 2.3,
+  "pause": 15.1,
   "sound": 0,
   "replay-intro": 0,
   "restart": 1.2,
-  "menu": 14.1,
+  "menu": 14,
   "reset-stats": 1.2,
   "reset-all": 1.2,
   "telemetry-toggle": 0,
-  "shop": 9.4,
-  "log": 11.8,
+  "shop": 10.5,
+  "log": 11.6,
   "sniff": 3.5,
   "buy": 0,
   "reward": 0
@@ -417,10 +417,10 @@
    "en": 16
   },
   "width": {
-   "768–1199px": 5,
+   "1200px+": 3,
    "400–767px": 6,
    "under 400px": 3,
-   "1200px+": 2
+   "768–1199px": 4
   },
   "referrer": {},
   "installed": 0,
@@ -441,7 +441,7 @@
   {
    "v": "v1.8",
    "players": 16,
-   "games": 17,
+   "games": 18,
    "medLevel": 4,
    "medMin": 24,
    "zapped": 17.6,
